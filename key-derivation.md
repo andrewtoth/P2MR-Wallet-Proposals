@@ -67,7 +67,7 @@ Additionally, algorithms that utilize a [cXOF](#customizable-extendable-output-f
 
 We utilize xSHA256 defined in BIP-??? as a customizable extendable-output function (cXOF).[^xsha256-not-hkdf]
 Each kind of derivations step defines its own tag, depending on the derivation step.
-// TODO: define each tag should start with "MSKD/" followed by something custom to the step
+Each tag starts with "MSKD/" and MUST be followed by something custom to the step.
 
 #### Instantiate cXOF
 
@@ -113,7 +113,7 @@ Input:
 The algorithm *MasterKeyGen(S, alg_id)* is defined as:
 
 - Let *n_key* be the *n_key* of the profile for *alg_id*.
-- Let *tag = "MSKD master derivation" || ser32(alg_id)*.
+- Let *tag = "master-derivation" || ser32(alg_id)*.
 - Let *xof = InstantiateXOF(tag, S)*.
 - Let *sk_m = ToKey(Read(xof, n_key))*; fail if that fails.
 - If the profile for *alg_id* has unhardened support, let *salt_m = Read(xof, 32)* and return *(sk_m, salt_m)*.
@@ -139,7 +139,7 @@ The algorithm *CKDprivHardenedOnly(sk_par, i, alg_id)* is defined as:
 - Fail if the profile for *alg_id* has unhardened support.
 - Fail if *i < 2<sup>31</sup>*.
 - Let *n_key* be the *n_key* of the profile for *alg_id*.
-- Let *tag = "MSKD ckdpriv" || ser32(alg_id)*.
+- Let *tag = "ckdpriv-hardened-only" || ser32(alg_id)*.
 - Let *xof = InstantiateXOF(tag, sk_par || ser32(i))*.
 - Let *I = Read(xof, n_key)*.
 - Let *sk_i = CombineSecret(sk_par, I)*.
@@ -163,10 +163,10 @@ The algorithm *CKDpriv((sk_par, salt_par), i, alg_id)* is defined as:
 - Fail if the profile for *alg_id* has no unhardened support.
 - Let *n_key* be the *n_key* of the profile for *alg_id*.
 - If *i ≥ 2<sup>31</sup>* (hardened child):
-  - Let *tag = "MSKD ckdpriv" || ser32(alg_id)*.
+  - Let *tag = "ckdpriv" || ser32(alg_id)*.
   - Let *xof = InstantiateXOF(tag, sk_par || ser32(i))*.
 - Else (unhardened child):
-  - Let *tag = "MSKD ckdpub" || ser32(alg_id)*.
+  - Let *tag = "ckdpub" || ser32(alg_id)*.
   - Let *xof = InstantiateXOF(tag, PublicKey(sk_par) || ser32(i), salt_par)*.
 - Let *I = Read(xof, n_key)*.
 - Let *sk_i = CombineSecret(sk_par, I)*.
@@ -191,7 +191,7 @@ The algorithm *CKDpub((pk_par, salt_par), i, alg_id)* is defined as:
 - Fail if the profile for *alg_id* has no unhardened support.
 - Fail if *i ≥ 2<sup>31</sup>*.
 - Let *n_key* be the *n_key* of the profile for *alg_id*.
-- Let *tag = "MSKD ckdpub" || ser32(alg_id)*.
+- Let *tag = "ckdpub" || ser32(alg_id)*.
 - Let *xof = InstantiateXOF(tag, pk_par || ser32(i), salt_par)*.
 - Let *I = Read(xof, n_key)*.
 - Let *pk_i = CombinePublic(pk_par, I)*.
