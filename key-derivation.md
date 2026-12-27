@@ -51,8 +51,8 @@ As standard conversion functions, we assume:
 - A string in double quotes denotes its UTF-8 encoding as a byte array.
 - The function x[i:j], where x is a byte array and i, j ≥ 0, returns a (j - i)-byte array with a copy of the i-th byte (inclusive) to the j-th byte (exclusive) of x.
 - The function *len(x)*, where *x* is a byte array, returns the length of *x* in bytes.
-- The function *CombineSecret(sk_par, I)*, where *sk_par* is a secret key and *I* is a byte array of *n_key* length, returns the child secret key, as defined by the profile.
-- The function *CombinePublic(pk_par, I)*, where *pk_par* is a public key and *I* is a byte array of *n_key* length, returns the child public key, as defined by the profile. Only profiles with unhardened support define it.
+- The function *CombineSecret(sk_par, I)*, where *sk_par* is a *len_sk*-byte secret key and *I* is a byte array of *n_key* length, returns the *len_sk*-byte child secret key, as defined by the profile.
+- The function *CombinePublic(pk_par, I)*, where *pk_par* is a *len_pk*-byte public key and *I* is a byte array of *n_key* length, returns the *len_pk*-byte child public key, as defined by the profile. Only profiles with unhardened support define it.
 
 ### Overview
 
@@ -131,7 +131,7 @@ Keys of these profiles have no salt.
 Input:
 
 - The algorithm identifier *alg_id*: 32 bit integer
-- The parent secret key *sk_par*: a secret key, defined by the profile
+- The parent secret key *sk_par*: a *len_sk*-byte array, defined by the profile
 - The child index *i*: 32 bit integer
 
 The algorithm *CKDprivHardenedOnly(sk_par, i, alg_id)* is defined as:
@@ -154,7 +154,7 @@ Hardened children do not use the parent salt.
 Input:
 
 - The algorithm identifier *alg_id*: 32 bit integer
-- The parent secret key *sk_par*: a secret key, defined by the profile
+- The parent secret key *sk_par*: a *len_sk*-byte array, defined by the profile
 - The parent salt *salt_par*: a 32-byte array
 - The child index *i*: 32 bit integer
 
@@ -182,7 +182,7 @@ This function MUST be called with a 32-byte salt (which plays the role of the BI
 Input:
 
 - The algorithm identifier *alg_id*: a 32 bit integer
-- The parent public key *pk_par*: a public key, defined by the profile
+- The parent public key *pk_par*: a *len_pk*-byte array, defined by the profile
 - The parent salt *salt_par*: a 32-byte array
 - The child index *i*: a 32 bit integer
 
@@ -211,14 +211,15 @@ Each profile MUST specify the following.
 | --- | --- |
 | *alg_id* | 4-byte identifier, unique per signing algorithm |
 | *n_key* | Non-zero pseudo random bytes needed to generate a secret key |
-| *ToKey* | define how to compute a secret key from *n_key* bytes read from the cXOF |
+| *len_sk* | Length of the secret key encoding in bytes |
+| *len_pk* | Length of the public key encoding in bytes |
+| *ToKey* | define how to compute a *len_sk*-byte secret key from *n_key* bytes read from the cXOF |
 | *PublicKey* | define how to convert secret key to public key |
 | *CombineSecret* | Combine parent secret key material with *n_key* bytes read from the cXOF to create child secret key |
 | *KeyIdentifier* | define how to compute the 20-byte key identifier |
 | Unhardened support | define *CombinePublic*, or "unsupported" |
 | *CombinePublic* | Combine parent public key material with *n_key* bytes read from the cXOF to create child public key |
 
-// TODO: n_key is not neccecarily the same length as the sk or pk.
 // TODO: should an n_tweak be defined separately? If the combine tweak is a different size?
 // TODO: further specify what these fields mean and if there are any constraints.
 
@@ -226,29 +227,28 @@ Each profile MUST specify the following.
 
 Input:
 
-- The secret key *sk*: a secret key, defined by the profile
+- The secret key *sk*: a *len_sk*-byte array, defined by the profile
 
-The algorithm *PublicKey(sk)* is defined by the profile. It returns the public key as a byte array.
+The algorithm *PublicKey(sk)* is defined by the profile. It returns the public key as a *len_pk*-byte array.
 
 #### CombineSecret
 
 Input:
 
-- The parent secret key *sk_par*: a secret key, defined by the profile
-- The pseudo random bytes *I_L*: a byte array of *n_key* length, the first bytes read from the cXOF
+- The parent secret key *sk_par*: a *len_sk*-byte array, defined by the profile
+- The pseudo random bytes *I*: a byte array of *n_key* length, the first bytes read from the cXOF
 
-The function *CombineSecret(sk_par, I_L)* is defined by the profile. It returns the child secret key.
+The function *CombineSecret(sk_par, I)* is defined by the profile. It returns the child secret key as a *len_sk*-byte array.
 The function MAY fail. // TODO: what to do on failure conditions
-// TODO: should we define the length of the input and output key length? is it always the same as n_key. For p521 this will not be the case
 
 #### CombinePublic
 
 Input:
 
-- The parent public key *pk_par*: a public key, defined by the profile
-- The pseudo random bytes *I_L*: a byte array of *n_key* length, the first bytes read from the cXOF
+- The parent public key *pk_par*: a *len_pk*-byte array, defined by the profile
+- The pseudo random bytes *I*: a byte array of *n_key* length, the first bytes read from the cXOF
 
-The function *CombinePublic(pk_par, I_L)* is defined by the profile, only if the profile has unhardened support. It returns the child public key.
+The function *CombinePublic(pk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child public key as a *len_pk*-byte array.
 The function MAY fail. // TODO: what to do on failure conditions
 
 ### Key identifiers
@@ -268,7 +268,8 @@ An extended key serializes to the following bytes, in order.
 | 4 | parent fingerprint | as in [Key Identifiers](#key-identifiers), *0x00000000* for an algorithm master |
 | 4 | child number | *ser32(i)* for child index *i*, *0x00000000* for an algorithm master |
 | 32 | salt | Only present when the profile has unhardened support, for both secret and public keys |
-| Variable | key data | Variable serialized key material |
+| *len_sk* | key data | The length of the secret key encoding |
+| *len_pk* | key data | The length of the public key encoding |
 
 The extended key is encoded with Bech32m ([BIP350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) under the 1023-character limit that [BIP352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki) defines.
 
@@ -292,6 +293,8 @@ A decoder MUST reject the key if any of the following holds.
 - The version is not *0x00*.
 - The *alg_id* is unknown.
 - The HRP is public and the profile has no unhardened support. Hardened-only profiles have no extended public key.
+- The key data is not *len_sk* bytes for a secret HRP
+- The key data is not *len_pk* bytes for a public HRP
 - The profile reports the key data as invalid.
 
 ## Backwards Compatibility
