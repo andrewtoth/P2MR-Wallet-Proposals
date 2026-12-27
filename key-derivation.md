@@ -51,8 +51,8 @@ As standard conversion functions, we assume:
 - A string in double quotes denotes its UTF-8 encoding as a byte array.
 - The function x[i:j], where x is a byte array and i, j ≥ 0, returns a (j - i)-byte array with a copy of the i-th byte (inclusive) to the j-th byte (exclusive) of x.
 - The function *len(x)*, where *x* is a byte array, returns the length of *x* in bytes.
-- The function *CombineSecret(sk_par, I_L)*, where *sk_par* is a secret key and *I_L* is a byte array of *n_key* length, returns the child secret key, as defined by the profile.
-- The function *CombinePublic(pk_par, I_L)*, where *pk_par* is a public key and *I_L* is a byte array of *n_key* length, returns the child public key, as defined by the profile. Only profiles with unhardened support define it.
+- The function *CombineSecret(sk_par, I)*, where *sk_par* is a secret key and *I* is a byte array of *n_key* length, returns the child secret key, as defined by the profile.
+- The function *CombinePublic(pk_par, I)*, where *pk_par* is a public key and *I* is a byte array of *n_key* length, returns the child public key, as defined by the profile. Only profiles with unhardened support define it.
 
 ### Overview
 
@@ -63,12 +63,13 @@ Concretly, we remove the modular reduction step and any group arithmetic (functi
 
 Additionally, algorithms that utilize a [cXOF](#customizable-extendable-output-function) to stretch the output to the required length.
 
-### Customizable Extendable Output Function
+### Customizable Extendable Output Function (cXOF)
 
 We utilize xSHA256 defined in BIP-??? as a customizable extendable-output function (cXOF).[^xsha256-not-hkdf]
-Each kind of derivations step defines its own tag, depending on the derivation step..
+Each kind of derivations step defines its own tag, depending on the derivation step.
+// TODO: define each tag should start with "MSKD/" followed by something custom to the step
 
-#### Instantiate XOF
+#### Instantiate cXOF
 
 Input:
 
@@ -212,10 +213,10 @@ Each profile MUST specify the following.
 | *n_key* | Non-zero pseudo random bytes needed to generate a secret key |
 | *ToKey* | define how to compute a secret key from *n_key* bytes read from the cXOF |
 | *PublicKey* | define how to convert secret key to public key |
-| *CombineSecret* | Combine parent secret key material with *n_key* bytes read from the XOF to create child secret key |
+| *CombineSecret* | Combine parent secret key material with *n_key* bytes read from the cXOF to create child secret key |
 | *KeyIdentifier* | define how to compute the 20-byte key identifier |
 | Unhardened support | define *CombinePublic*, or "unsupported" |
-| *CombinePublic* | Combine parent public key material with *n_key* bytes read from the XOF to create child public key |
+| *CombinePublic* | Combine parent public key material with *n_key* bytes read from the cXOF to create child public key |
 
 // TODO: n_key is not neccecarily the same length as the sk or pk.
 // TODO: should an n_tweak be defined separately? If the combine tweak is a different size?
@@ -234,7 +235,7 @@ The algorithm *PublicKey(sk)* is defined by the profile. It returns the public k
 Input:
 
 - The parent secret key *sk_par*: a secret key, defined by the profile
-- The pseudo random bytes *I_L*: a byte array of *n_key* length, the first bytes read from the XOF
+- The pseudo random bytes *I_L*: a byte array of *n_key* length, the first bytes read from the cXOF
 
 The function *CombineSecret(sk_par, I_L)* is defined by the profile. It returns the child secret key.
 The function MAY fail. // TODO: what to do on failure conditions
@@ -245,7 +246,7 @@ The function MAY fail. // TODO: what to do on failure conditions
 Input:
 
 - The parent public key *pk_par*: a public key, defined by the profile
-- The pseudo random bytes *I_L*: a byte array of *n_key* length, the first bytes read from the XOF
+- The pseudo random bytes *I_L*: a byte array of *n_key* length, the first bytes read from the cXOF
 
 The function *CombinePublic(pk_par, I_L)* is defined by the profile, only if the profile has unhardened support. It returns the child public key.
 The function MAY fail. // TODO: what to do on failure conditions
@@ -338,7 +339,7 @@ TODO
     It computes HMAC once to process the input (that is already uniformally random, so the extract step is redundant) and once more for every output block, and each HMAC takes at least two calls of the SHA-512 compression function.
 
 [^xof-rejection-sampling]:
-    A profile whose secret key derivation may need rejection sampling, or any other method that needs more pseudo random bytes than *n_key*, can call *Read* again on the same XOF.
+    A profile whose secret key derivation may need rejection sampling, or any other method that needs more pseudo random bytes than *n_key*, can call *Read* again on the same cXOF.
     Each call incremenets the counter and its output is independent of the one before it.
 
 [^generic-key-identifier]: **Why not take the truncated hash of the public key**
