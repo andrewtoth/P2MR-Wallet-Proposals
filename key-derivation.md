@@ -247,9 +247,33 @@ Input:
 The function *CombinePublic(pk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child public key as a *len_pk*-byte array.
 The function MAY fail. // TODO: what to do on failure conditions
 
-### Key identifiers
+#### KeyIdentifier
 
-The function *KeyIdentifier* is defined by the profile. It takes as input an extendable key and returns a 20-byte array[^generic-key-identifier]
+A key identifier lets software match an extended key to its parent without deriving it (e.g. the parent fingerprint in [Extended Key Serialization](#extended-key-serialization)).
+A matching identifier does not establish that one key is the parent of another, and software MUST NOT rely on it alone.
+
+The application chooses whether key identifiers are computed from the secret key or the public key.[^generic-key-identifier]
+Profiles MUST define at least one of these functions.
+
+##### SecretKeyIdentifier
+
+This function computes a key identifier from a secret key.
+
+Input:
+
+- The secret key *sk*: a *len_sk*-byte array, defined by the profile
+
+The algorithm *SecretKeyIdentifier(sk)* is defined by the profile. It returns the key identifier as a 20-byte array.
+
+##### PublicKeyIdentifier
+
+This function computes a key identifier from a public key.
+
+Input:
+
+- The public key *pk*: a *len_pk*-byte array, defined by the profile
+
+The algorithm *PublicKeyIdentifier(pk)* is defined by the profile. It returns the key identifier as a 20-byte array.
 
 ### Extended Key Serialization
 
@@ -261,7 +285,7 @@ An extended key serializes to the following bytes, in order.
 | 1 | version | |
 | 4 | *alg_id* | Defined by the profile |
 | 1 | depth | as in BIP32 |
-| 4 | parent fingerprint | as in [Key Identifiers](#key-identifiers), *0x00000000* for an algorithm master |
+| 4 | parent fingerprint | as in [KeyIdentifier](#keyidentifier), *0x00000000* for an algorithm master |
 | 4 | child number | *ser32(i)* for child index *i*, *0x00000000* for an algorithm master |
 | 32 | salt | Only present when the profile has unhardened support, for both secret and public keys |
 | *len_sk* | key data | The length of the secret key encoding |
@@ -336,5 +360,5 @@ TODO
     A profile whose secret key derivation may need rejection sampling, or any other method that needs more pseudo random bytes than *n_key* or *n_tweak*, can call *Read* again on the same cXOF.
     Each call incremenets the counter and its output is independent of the one before it.
 
-[^generic-key-identifier]: **Why not take the truncated hash of the public key**
-    Generating the public key from secret key material may be computationally expensive for some signing algorithsm (e.g hash based digital signature).
+[^generic-key-identifier]: **Why allow a key identifier computed from the secret key?**  
+    Generating the public key from secret key material may be computationally expensive for some signing algorithms (e.g. hash-based digital signature).
