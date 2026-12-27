@@ -51,8 +51,6 @@ As standard conversion functions, we assume:
 - A string in double quotes denotes its UTF-8 encoding as a byte array.
 - The function x[i:j], where x is a byte array and i, j ≥ 0, returns a (j - i)-byte array with a copy of the i-th byte (inclusive) to the j-th byte (exclusive) of x.
 - The function *len(x)*, where *x* is a byte array, returns the length of *x* in bytes.
-- The function *CombineSecret(sk_par, I)*, where *sk_par* is a *len_sk*-byte secret key and *I* is a byte array of *n_key* length, returns the *len_sk*-byte child secret key, as defined by the profile.
-- The function *CombinePublic(pk_par, I)*, where *pk_par* is a *len_pk*-byte public key and *I* is a byte array of *n_key* length, returns the *len_pk*-byte child public key, as defined by the profile. Only profiles with unhardened support define it.
 
 ### Overview
 
@@ -138,10 +136,10 @@ The algorithm *CKDprivHardenedOnly(sk_par, i, alg_id)* is defined as:
 
 - Fail if the profile for *alg_id* has unhardened support.
 - Fail if *i < 2<sup>31</sup>*.
-- Let *n_key* be the *n_key* of the profile for *alg_id*.
+- Let *n_tweak* be the *n_tweak* of the profile for *alg_id*.
 - Let *tag = "ckdpriv-hardened-only" || ser32(alg_id)*.
 - Let *xof = InstantiateXOF(tag, sk_par || ser32(i))*.
-- Let *I = Read(xof, n_key)*.
+- Let *I = Read(xof, n_tweak)*.
 - Let *sk_i = CombineSecret(sk_par, I)*.
 - Return *sk_i*.
 
@@ -161,14 +159,14 @@ Input:
 The algorithm *CKDpriv((sk_par, salt_par), i, alg_id)* is defined as:
 
 - Fail if the profile for *alg_id* has no unhardened support.
-- Let *n_key* be the *n_key* of the profile for *alg_id*.
+- Let *n_tweak* be the *n_tweak* of the profile for *alg_id*.
 - If *i ≥ 2<sup>31</sup>* (hardened child):
   - Let *tag = "ckdpriv" || ser32(alg_id)*.
   - Let *xof = InstantiateXOF(tag, sk_par || ser32(i))*.
 - Else (unhardened child):
   - Let *tag = "ckdpub" || ser32(alg_id)*.
   - Let *xof = InstantiateXOF(tag, PublicKey(sk_par) || ser32(i), salt_par)*.
-- Let *I = Read(xof, n_key)*.
+- Let *I = Read(xof, n_tweak)*.
 - Let *sk_i = CombineSecret(sk_par, I)*.
 - Let *salt_i = Read(xof, 32)*.
 - Return *(sk_i, salt_i)*.
@@ -190,10 +188,10 @@ The algorithm *CKDpub((pk_par, salt_par), i, alg_id)* is defined as:
 
 - Fail if the profile for *alg_id* has no unhardened support.
 - Fail if *i ≥ 2<sup>31</sup>*.
-- Let *n_key* be the *n_key* of the profile for *alg_id*.
+- Let *n_tweak* be the *n_tweak* of the profile for *alg_id*.
 - Let *tag = "ckdpub" || ser32(alg_id)*.
 - Let *xof = InstantiateXOF(tag, pk_par || ser32(i), salt_par)*.
-- Let *I = Read(xof, n_key)*.
+- Let *I = Read(xof, n_tweak)*.
 - Let *pk_i = CombinePublic(pk_par, I)*.
 - Let *salt_i = Read(xof, 32)*.
 - Return *(pk_i, salt_i)*.
@@ -210,18 +208,16 @@ Each profile MUST specify the following.
 | Field | Meaning |
 | --- | --- |
 | *alg_id* | 4-byte identifier, unique per signing algorithm |
-| *n_key* | Non-zero pseudo random bytes needed to generate a secret key |
+| *n_key* | Number of bytes read from the cXOF for the master secret key, greater than 0 |
+| *n_tweak* | Number of bytes read from the cXOF for each child key, greater than 0 |
 | *len_sk* | Length of the secret key encoding in bytes |
 | *len_pk* | Length of the public key encoding in bytes |
 | *ToKey* | define how to compute a *len_sk*-byte secret key from *n_key* bytes read from the cXOF |
 | *PublicKey* | define how to convert secret key to public key |
-| *CombineSecret* | Combine parent secret key material with *n_key* bytes read from the cXOF to create child secret key |
+| *CombineSecret* | Combine parent secret key material with *n_tweak* bytes read from the cXOF to create child secret key |
 | *KeyIdentifier* | define how to compute the 20-byte key identifier |
 | Unhardened support | define *CombinePublic*, or "unsupported" |
-| *CombinePublic* | Combine parent public key material with *n_key* bytes read from the cXOF to create child public key |
-
-// TODO: should an n_tweak be defined separately? If the combine tweak is a different size?
-// TODO: further specify what these fields mean and if there are any constraints.
+| *CombinePublic* | Combine parent public key material with *n_tweak* bytes read from the cXOF to create child public key |
 
 #### PublicKey
 
@@ -236,7 +232,7 @@ The algorithm *PublicKey(sk)* is defined by the profile. It returns the public k
 Input:
 
 - The parent secret key *sk_par*: a *len_sk*-byte array, defined by the profile
-- The pseudo random bytes *I*: a byte array of *n_key* length, the first bytes read from the cXOF
+- The pseudo random bytes *I*: a byte array of *n_tweak* length, the first bytes read from the cXOF
 
 The function *CombineSecret(sk_par, I)* is defined by the profile. It returns the child secret key as a *len_sk*-byte array.
 The function MAY fail. // TODO: what to do on failure conditions
@@ -246,7 +242,7 @@ The function MAY fail. // TODO: what to do on failure conditions
 Input:
 
 - The parent public key *pk_par*: a *len_pk*-byte array, defined by the profile
-- The pseudo random bytes *I*: a byte array of *n_key* length, the first bytes read from the cXOF
+- The pseudo random bytes *I*: a byte array of *n_tweak* length, the first bytes read from the cXOF
 
 The function *CombinePublic(pk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child public key as a *len_pk*-byte array.
 The function MAY fail. // TODO: what to do on failure conditions
@@ -342,7 +338,7 @@ TODO
     It computes HMAC once to process the input (that is already uniformally random, so the extract step is redundant) and once more for every output block, and each HMAC takes at least two calls of the SHA-512 compression function.
 
 [^xof-rejection-sampling]:
-    A profile whose secret key derivation may need rejection sampling, or any other method that needs more pseudo random bytes than *n_key*, can call *Read* again on the same cXOF.
+    A profile whose secret key derivation may need rejection sampling, or any other method that needs more pseudo random bytes than *n_key* or *n_tweak*, can call *Read* again on the same cXOF.
     Each call incremenets the counter and its output is independent of the one before it.
 
 [^generic-key-identifier]: **Why not take the truncated hash of the public key**
