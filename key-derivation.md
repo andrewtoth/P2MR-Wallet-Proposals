@@ -101,7 +101,7 @@ The algorithm *Read(xof, n)* is defined as:
 
 ### Master Key Generation
 
-Every algorithm derives its master from the seed, with a distinct algorithm specific tag.
+Every algorithm derives its master from the seed, with a distinct algorithm specific tag.[^master-domain-separation]
 
 Input:
 
@@ -267,7 +267,7 @@ An extended key serializes to the following bytes, in order.
 | *len_sk* | key data | The length of the secret key encoding |
 | *len_pk* | key data | The length of the public key encoding |
 
-The extended key is encoded with Bech32m ([BIP350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) under the 1023-character limit that [BIP352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki) defines.
+The extended key is encoded with Bech32m ([BIP350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) under the 1023-character limit that [BIP352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki) defines.[^why-bech32m]
 
 This document defines version 0. Future upgrades will require a new version.
 
@@ -301,20 +301,6 @@ Seeds, BIP39 mnemonics, the BIP32 master key and the BIP32 master fingerprint ar
 
 TODO Add table
 
-## Open Questions
-
-## Rationale
-
-### Why domain separate at the master node?
-
-Domain separating each algorithm at the master node keeps every algorithm's tree independent of every other algorithm's keys, including the BIP32 secp256k1 tree. A break of secp256k1 together with an exported BIP32 xpub reveals nothing about any algorithm tree, because no algorithm tree derives from a secp256k1 key.
-
-There is also no assurance that wallets currently have not exported a master level xpub -- although most hardware wallets blacklist specific paths. And a weakness in secp256k1 would potentially compromise future signature algorithms derived from the same seed.
-
-### Why bech32m?
-
-TODO
-
 ## Security Considerations
 
 ### extended public keys
@@ -330,6 +316,15 @@ TODO
 TODO
 
 ## Footnotes
+
+[^master-domain-separation]: **Why domain separate at the master node?**  
+    Domain separating each algorithm at the master node keeps every algorithm's tree independent of every other algorithm's keys, including the BIP32 secp256k1 tree. A break of secp256k1 together with an exported BIP32 xpub reveals nothing about any profile specific tree, because no algorithm tree derives from a secp256k1 key.
+    There is also no assurance that wallets currently have not exported a master level xpub -- although most hardware wallets blacklist specific paths. And a weakness in secp256k1 would potentially compromise future signature algorithms derived from the same seed.
+
+[^why-bech32m]:
+    Bech32m gives every extended key a human readable prefix that names its type and network, and a BCH checksum that detects common transcription errors.
+    BIP32 gets prefixes such as `xpub` by choosing version bytes for a fixed 78-byte payload, but with variable length key data the leading Base58 characters change with the length.
+    Base58 conversion also takes quadratic time in the input length, and its 4-byte checksum lacks the error detection guarantees of a BCH code.
 
 [^xsha256-upper-bound]: The counter is 4 bytes, so you get 2 to the 32 blocks. And Each block is 32 bytes.
 
