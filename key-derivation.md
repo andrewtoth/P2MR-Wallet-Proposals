@@ -59,7 +59,7 @@ Every signing algorithm derives its own master key from the same seed. Each mast
 This document does not assume specific cryptographic schemes. Instead, it generalizes parts of BIP32 that are specific to secp256k1.
 Concretly, we remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps.
 
-Additionally, algorithms that utilize a [cXOF](#customizable-extendable-output-function) to stretch the output to the required length.
+Additionally, algorithms that utilize a [cXOF](#customizable-extendable-output-function-cxof) to stretch the output to the required length.
 
 ### Customizable Extendable Output Function (cXOF)
 
