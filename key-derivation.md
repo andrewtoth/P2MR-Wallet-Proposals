@@ -114,7 +114,7 @@ The algorithm *MasterKeyGen(S, alg_id)* is defined as:
 - Let *n_key* be the *n_key* of the profile for *alg_id*.
 - Let *tag = "MSKD master derivation" || ser32(alg_id)*.
 - Let *xof = InstantiateXOF(tag, S)*.
-- Let *sk_m = Read(xof, n_key)*.
+- Let *sk_m = ToKey(Read(xof, n_key))*; fail if that fails.
 - If the profile for *alg_id* has unhardened support, let *salt_m = Read(xof, 32)* and return *(sk_m, salt_m)*.
 - Return *sk_m*.
 
@@ -210,6 +210,7 @@ Each profile MUST specify the following.
 | --- | --- |
 | *alg_id* | 4-byte identifier, unique per signing algorithm |
 | *n_key* | Non-zero pseudo random bytes needed to generate a secret key |
+| *ToKey* | define how to compute a secret key from *n_key* bytes read from the cXOF |
 | *PublicKey* | define how to convert secret key to public key |
 | *CombineSecret* | Combine parent secret key material with *n_key* bytes read from the XOF to create child secret key |
 | *KeyIdentifier* | define how to compute the 20-byte key identifier |
