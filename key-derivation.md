@@ -63,7 +63,7 @@ This construction diverges from BIP32 in the following ways:
 - We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps.
 - We use a [customizable extendable output function(cXOF)](#customizable-extendable-output-function-cxof) to stretch the output to the required length.
 - We define a new extended key serialization and encoding.
-- The chaincode is no longer required for hardened derivation.
+- The chaincode is no longer required for hardened derivation.[^no-hardened-chain-code]
 - Unhardened derivation is optionally defined.
 - Master keys use a different domain seperation tag.[^master-domain-separation]
 
@@ -153,8 +153,8 @@ The algorithm *CKDprivHardenedOnly(sk_par, i, alg_id)* is defined as:
 #### CKDpriv: Private Child Key Derivation
 
 This function derives an extended child secret key from an extended parent secret key, for profiles with unhardened support.
-Every key of these profiles has a salt (which plays the role of the BIP-32 chaincode). // TODO: footer rationale
-Hardened children do not use the parent salt.
+Every key of these profiles has a salt (which plays the role of the BIP-32 chaincode).
+Hardened children do not use the parent salt.[^no-hardened-chain-code]
 
 Input:
 
@@ -369,3 +369,8 @@ TODO
 
 [^generic-key-identifier]: **Why allow a key identifier computed from the secret key?**  
     Generating the public key from secret key material may be computationally expensive for some signing algorithms (e.g. hash-based digital signature).
+
+[^no-hardened-chain-code]: **Why does hardened derivation not use a chain code?**  
+    The chain code removes the 1:1 correspondence between parent and child keys.
+    For example, if a parent public key is shared, its child public keys are not determined by the parent public key alone.
+    This matters for public keys, which are shared and revealed openly. Secret keys are only computed and used during signing and are not shared. Therefore a chain code adds no secrecy to hardened derivation.
