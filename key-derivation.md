@@ -75,7 +75,7 @@ Input:
 - The input data *data*: a byte array. encoded differently depending on the derivation step (master, hardened, unhardened)
 - The optional salt *salt*: a 32-byte array
 
-The algorithm *InstantiateXOF(tag, data, salt)* is defined as:
+The algorithm *InstantiateCXOF(tag, data, salt)* is defined as:
 
 - If *salt* is given, let *data = salt || data*.
 - Let *ctr = 0*.
@@ -85,10 +85,10 @@ The algorithm *InstantiateXOF(tag, data, salt)* is defined as:
 
 Input:
 
-- The xSHA256 instance *xof*: an instance returned by *InstantiateXOF*
+- The xSHA256 instance *cxof*: an instance returned by *InstantiateCXOF*
 - The output length *n*: a non-negative integer
 
-The algorithm *Read(xof, n)* is defined as:
+The algorithm *Read(cxof, n)* is defined as:
 
 - Let *out* be the empty byte array.
 - While *len(out) < n*:
@@ -97,7 +97,7 @@ The algorithm *Read(xof, n)* is defined as:
   - Let *ctr = ctr + 1*.
 - Return *out[0:n]*.
 
-*Read* updates the counter of *xof*, so each call starts at the next counter block. Output from previous calls MUST NOT be returned by subsequent calls.
+*Read* updates the counter of *cxof*, so each call starts at the next counter block. Output from previous calls MUST NOT be returned by subsequent calls.
 Bytes of the last block beyond *n* are discarded and no later call returns them.[^xof-rejection-sampling]
 
 ### Master Key Generation
@@ -113,9 +113,9 @@ The algorithm *MasterKeyGen(S, alg_id)* is defined as:
 
 - Let *n_key* be the *n_key* of the profile for *alg_id*.
 - Let *tag = "master-derivation" || ser32(alg_id)*.
-- Let *xof = InstantiateXOF(tag, S)*.
-- Let *sk_m = ToKey(Read(xof, n_key))*; fail if that fails.
-- If the profile for *alg_id* has unhardened support, let *salt_m = Read(xof, 32)* and return *(sk_m, salt_m)*.
+- Let *cxof = InstantiateCXOF(tag, S)*.
+- Let *sk_m = ToKey(Read(cxof, n_key))*; fail if that fails.
+- If the profile for *alg_id* has unhardened support, let *salt_m = Read(cxof, 32)* and return *(sk_m, salt_m)*.
 - Return *sk_m*.
 
 *sk_m* is the algorithm specific master secret key.
@@ -139,8 +139,8 @@ The algorithm *CKDprivHardenedOnly(sk_par, i, alg_id)* is defined as:
 - Fail if *i < 2<sup>31</sup>*.
 - Let *n_tweak* be the *n_tweak* of the profile for *alg_id*.
 - Let *tag = "ckdpriv-hardened-only" || ser32(alg_id)*.
-- Let *xof = InstantiateXOF(tag, sk_par || ser32(i))*.
-- Let *I = Read(xof, n_tweak)*.
+- Let *cxof = InstantiateCXOF(tag, sk_par || ser32(i))*.
+- Let *I = Read(cxof, n_tweak)*.
 - Let *sk_i = CombineSecret(sk_par, I)*.
 - Return *sk_i*.
 
@@ -163,13 +163,13 @@ The algorithm *CKDpriv((sk_par, salt_par), i, alg_id)* is defined as:
 - Let *n_tweak* be the *n_tweak* of the profile for *alg_id*.
 - If *i ≥ 2<sup>31</sup>* (hardened child):
   - Let *tag = "ckdpriv" || ser32(alg_id)*.
-  - Let *xof = InstantiateXOF(tag, sk_par || ser32(i))*.
+  - Let *cxof = InstantiateCXOF(tag, sk_par || ser32(i))*.
 - Else (unhardened child):
   - Let *tag = "ckdpub" || ser32(alg_id)*.
-  - Let *xof = InstantiateXOF(tag, PublicKey(sk_par) || ser32(i), salt_par)*.
-- Let *I = Read(xof, n_tweak)*.
+  - Let *cxof = InstantiateCXOF(tag, PublicKey(sk_par) || ser32(i), salt_par)*.
+- Let *I = Read(cxof, n_tweak)*.
 - Let *sk_i = CombineSecret(sk_par, I)*.
-- Let *salt_i = Read(xof, 32)*.
+- Let *salt_i = Read(cxof, 32)*.
 - Return *(sk_i, salt_i)*.
 
 #### CKDpub: Unhardened Child Key Derivation
@@ -191,10 +191,10 @@ The algorithm *CKDpub((pk_par, salt_par), i, alg_id)* is defined as:
 - Fail if *i ≥ 2<sup>31</sup>*.
 - Let *n_tweak* be the *n_tweak* of the profile for *alg_id*.
 - Let *tag = "ckdpub" || ser32(alg_id)*.
-- Let *xof = InstantiateXOF(tag, pk_par || ser32(i), salt_par)*.
-- Let *I = Read(xof, n_tweak)*.
+- Let *cxof = InstantiateCXOF(tag, pk_par || ser32(i), salt_par)*.
+- Let *I = Read(cxof, n_tweak)*.
 - Let *pk_i = CombinePublic(pk_par, I)*.
-- Let *salt_i = Read(xof, 32)*.
+- Let *salt_i = Read(cxof, 32)*.
 - Return *(pk_i, salt_i)*.
 
 *CombinePublic(PublicKey(sk_par), I)* MUST equal *PublicKey(CombineSecret(sk_par, I))*.
