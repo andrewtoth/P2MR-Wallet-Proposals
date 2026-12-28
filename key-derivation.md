@@ -71,7 +71,7 @@ This construction diverges from BIP32 in the following ways:
 
 We utilize xSHA256 defined in BIP-??? as a customizable extendable-output function (cXOF).[^xsha256-not-hkdf]
 Each kind of derivations step defines its own tag, depending on the derivation step.
-Each tag starts with "MSKD/" and MUST be followed by something custom to the step.
+Each tag starts with "MSKD/" and MUST be followed by a string unique to the step.
 
 #### InstantiateCXOF
 
@@ -295,8 +295,7 @@ An extended key serializes to the following bytes, in order.
 | 4 | parent fingerprint | as in [KeyIdentifier](#keyidentifier), *0x00000000* for an algorithm master |
 | 4 | child number | *ser32(i)* for child index *i*, *0x00000000* for an algorithm master |
 | 32 | salt | Only present when the profile has unhardened support, for both secret and public keys |
-| *len_sk* | key data | The length of the secret key encoding |
-| *len_pk* | key data | The length of the public key encoding |
+| *len_sk* or *len_pk* | key data | The key material, either public or secret |
 
 The extended key is encoded with Bech32m ([BIP350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) under the 1023-character limit that [BIP352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki) defines.[^why-bech32m]
 
