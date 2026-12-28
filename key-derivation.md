@@ -57,9 +57,15 @@ As standard conversion functions, we assume:
 Every signing algorithm derives its own master key from the same seed. Each master node is domain separated using a tag specific to the signing algorithm.
 
 This document does not assume specific cryptographic schemes. Instead, it generalizes parts of BIP32 that are specific to secp256k1.
-Concretly, we remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps.
 
-Additionally, algorithms that utilize a [cXOF](#customizable-extendable-output-function-cxof) to stretch the output to the required length.
+This construction diverges from BIP32 in the following ways:
+
+- We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps.
+- We use a [customizable extendable output function(cXOF)](#customizable-extendable-output-function-cxof) to stretch the output to the required length.
+- We define a new extended key serialization and encoding.
+- The chaincode is no longer required for hardened derivation.
+- Unhardened derivation is optionally defined.
+- Master keys use a different domain seperation tag.[^master-domain-separation]
 
 ### Customizable Extendable Output Function (cXOF)
 
@@ -67,7 +73,7 @@ We utilize xSHA256 defined in BIP-??? as a customizable extendable-output functi
 Each kind of derivations step defines its own tag, depending on the derivation step.
 Each tag starts with "MSKD/" and MUST be followed by something custom to the step.
 
-#### Instantiate cXOF
+#### InstantiateCXOF
 
 Input:
 
