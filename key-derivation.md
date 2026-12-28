@@ -16,7 +16,7 @@ Key derivation generalizes the parts specific to a signature algorithm, so each 
 
 ## Background
 
-[BIP32](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki) defines a hierarchy of keys belonging to the secp256k1 group derived from a seed. Its public key derivation derives child public keys from a parent public key alone, which lets watch-only wallets (as well as other use cases) generate addresses without the private key.
+[BIP32](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki) defines a hierarchy of keys belonging to the secp256k1 group derived from a seed. Its public key derivation derives child public keys from a parent extended public key alone, which lets watch-only wallets (as well as other use cases) generate addresses without the private key.
 
 Path standards built on BIP32 recommend tree layouts for each output type and/or application specific use case. [BIP44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki) defines the purpose, coin type, account, change and index levels.
 [BIP49](https://github.com/bitcoin/bips/blob/master/bip-0049.mediawiki), [BIP84](https://github.com/bitcoin/bips/blob/master/bip-0084.mediawiki) and [BIP86](https://github.com/bitcoin/bips/blob/master/bip-0086.mediawiki) use that layout for nested SegWit, native SegWit and Taproot outputs.
@@ -60,7 +60,7 @@ This document does not assume specific cryptographic schemes. Instead, it genera
 This construction diverges from BIP32 in the following ways:
 
 - We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps (functions [CombineSecret](#combinesecret) and [CombinePublic](#combinepublic)).
-- We use a [customizable extendable output function(cXOF)](#customizable-extendable-output-function-cxof) to stretch the output to the required length.
+- We use a [customizable extendable output function(cXOF)](#customizable-extendable-output-function-cxof) to extend the output to the required length.
 - We define a new extended key serialization and encoding.
 - The chaincode is no longer required for hardened derivation.[^no-hardened-chain-code]
 - Unhardened derivation is optionally defined.
