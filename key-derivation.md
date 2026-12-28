@@ -97,7 +97,8 @@ The algorithm *Read(xof, n)* is defined as:
   - Let *ctr = ctr + 1*.
 - Return *out[0:n]*.
 
-*Read* updates the state of *xof*, so each call returns the bytes that follow those of the previous call.[^xof-rejection-sampling]
+*Read* updates the counter of *xof*, so each call starts at the next counter block. Output from previous calls MUST NOT be returned by subsequent calls.
+Bytes of the last block beyond *n* are discarded and no later call returns them.[^xof-rejection-sampling]
 
 ### Master Key Generation
 
@@ -358,7 +359,7 @@ TODO
 
 [^xof-rejection-sampling]:
     A profile whose secret key derivation may need rejection sampling, or any other method that needs more pseudo random bytes than *n_key* or *n_tweak*, can call *Read* again on the same cXOF.
-    Each call incremenets the counter and its output is independent of the one before it.
+    Each call hashes counter values that no earlier call used, so its output is independent of the one before it.
 
 [^generic-key-identifier]: **Why allow a key identifier computed from the secret key?**  
     Generating the public key from secret key material may be computationally expensive for some signing algorithms (e.g. hash-based digital signature).
