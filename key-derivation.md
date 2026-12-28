@@ -32,9 +32,8 @@ This document generalizes BIP32 to address these concerns.
 ## Design Rationale
 
 - Wallets derive keys for new algorithms from their existing seed.
-- Standardize how keys are to be expanded.
+- Standardize how derived keys are to be expanded.
 - Some signing algorithms MAY support unhardened derivation, while others do not under the same wallet setup.
-- One output can combine a static key, reused across addresses, with keys derived fresh per address. Nothing in this document precludes either.
 - Keys derived for distinct cryptographic schemes MUST be domain separated such that a leaked key for one scheme does not impact another scheme.
 
 ## Specification
@@ -60,7 +59,7 @@ This document does not assume specific cryptographic schemes. Instead, it genera
 
 This construction diverges from BIP32 in the following ways:
 
-- We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps.
+- We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps (functions [CombineSecret](#combinesecret) and [CombinePublic](#combinepublic)).
 - We use a [customizable extendable output function(cXOF)](#customizable-extendable-output-function-cxof) to stretch the output to the required length.
 - We define a new extended key serialization and encoding.
 - The chaincode is no longer required for hardened derivation.[^no-hardened-chain-code]
@@ -136,7 +135,7 @@ Keys of these profiles have no salt.
 Input:
 
 - The algorithm identifier *alg_id*: 32 bit integer
-- The parent secret key *sk_par*: a *len_sk*-byte array, defined by the profile
+- The parent secret key *sk_par*: a *len_sk*-byte array
 - The child index *i*: 32 bit integer
 
 The algorithm *CKDprivHardenedOnly(sk_par, i, alg_id)* is defined as:
@@ -159,7 +158,7 @@ Hardened children do not use the parent salt.[^no-hardened-chain-code]
 Input:
 
 - The algorithm identifier *alg_id*: 32 bit integer
-- The parent secret key *sk_par*: a *len_sk*-byte array, defined by the profile
+- The parent secret key *sk_par*: a *len_sk*-byte array
 - The parent salt *salt_par*: a 32-byte array
 - The child index *i*: 32 bit integer
 
