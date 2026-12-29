@@ -327,7 +327,14 @@ Seeds, BIP39 mnemonics, the BIP32 master key and the BIP32 master fingerprint ar
 
 ## Signing Profile Registry
 
-TODO Add table
+This document defines no specific signing profile.
+Additional BIPs MUST define the algorithm profiles for use with this key derivation.
+The table below may be updated as new algorithm profiles are defined.
+A implementation MUST fail key derivation if the *alg_id* is unknown to it and not listed in the table below.
+
+| *alg_id* | Signature Scheme | Profile |
+| --- | --- | --- |
+| TBD | TBD | BIP-??? |
 
 ## Reference Implementation
 
