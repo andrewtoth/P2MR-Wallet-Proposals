@@ -69,8 +69,8 @@ This construction diverges from BIP32 in the following ways:
 ### Customizable Extendable Output Function (cXOF)
 
 We utilize xSHA256 defined in BIP-??? as a customizable extendable-output function (cXOF).[^xsha256-not-hkdf]
-Each kind of derivations step defines its own tag, depending on the derivation step.
-Each tag starts with "MSKD/" and MUST be followed by a string unique to the step.
+Each derivation step passes *InstantiateCXOF* a tag unique to the step.
+*InstantiateCXOF* prefixes the tag with "mskd/" and appends *ser32(alg_id)*, where *alg_id* is the *alg_id* of the profile in use.
 
 #### InstantiateCXOF
 
@@ -82,6 +82,7 @@ Input:
 
 The algorithm *InstantiateCXOF(tag, data, salt)* is defined as:
 
+- Let *tag = "mskd/" || tag || ser32(alg_id)*.
 - If *salt* is given, let *data = salt || data*.
 - Let *ctr = 0*.
 - Return the xSHA256 instance *(tag, data, ctr)*.
@@ -117,8 +118,7 @@ Input:
 The algorithm *MasterKeyGen(S, alg_id)* is defined as:
 
 - Let *n_key* be the *n_key* of the profile for *alg_id*.
-- Let *tag = "master-derivation" || ser32(alg_id)*.
-- Let *cxof = InstantiateCXOF(tag, S)*.
+- Let *cxof = InstantiateCXOF("master-derivation", S)*.
 - Let *sk_m = ToKey(Read(cxof, n_key))*; fail if that fails.
 - If the profile for *alg_id* has unhardened support, let *salt_m = Read(cxof, 32)* and return *(sk_m, salt_m)*.
 - Return *sk_m*.
@@ -143,8 +143,7 @@ The algorithm *CKDprivHardenedOnly(sk_par, i, alg_id)* is defined as:
 - Fail if the profile for *alg_id* has unhardened support.
 - Fail if *i < 2<sup>31</sup>*.
 - Let *n_tweak* be the *n_tweak* of the profile for *alg_id*.
-- Let *tag = "ckdpriv-hardened-only" || ser32(alg_id)*.
-- Let *cxof = InstantiateCXOF(tag, sk_par || ser32(i))*.
+- Let *cxof = InstantiateCXOF("ckdpriv-hardened-only", sk_par || ser32(i))*.
 - Let *I = Read(cxof, n_tweak)*.
 - Let *sk_i = CombineSecret(sk_par, I)*.
 - Return *sk_i*.
@@ -167,11 +166,9 @@ The algorithm *CKDpriv((sk_par, salt_par), i, alg_id)* is defined as:
 - Fail if the profile for *alg_id* has no unhardened support.
 - Let *n_tweak* be the *n_tweak* of the profile for *alg_id*.
 - If *i ≥ 2<sup>31</sup>* (hardened child):
-  - Let *tag = "ckdpriv" || ser32(alg_id)*.
-  - Let *cxof = InstantiateCXOF(tag, sk_par || ser32(i))*.
+  - Let *cxof = InstantiateCXOF("ckdpriv", sk_par || ser32(i))*.
 - Else (unhardened child):
-  - Let *tag = "ckdpub" || ser32(alg_id)*.
-  - Let *cxof = InstantiateCXOF(tag, PublicKey(sk_par) || ser32(i), salt_par)*.
+  - Let *cxof = InstantiateCXOF("ckdpub", PublicKey(sk_par) || ser32(i), salt_par)*.
 - Let *I = Read(cxof, n_tweak)*.
 - Let *sk_i = CombineSecret(sk_par, I)*.
 - Let *salt_i = Read(cxof, 32)*.
@@ -195,8 +192,7 @@ The algorithm *CKDpub((pk_par, salt_par), i, alg_id)* is defined as:
 - Fail if the profile for *alg_id* has no unhardened support.
 - Fail if *i ≥ 2<sup>31</sup>*.
 - Let *n_tweak* be the *n_tweak* of the profile for *alg_id*.
-- Let *tag = "ckdpub" || ser32(alg_id)*.
-- Let *cxof = InstantiateCXOF(tag, pk_par || ser32(i), salt_par)*.
+- Let *cxof = InstantiateCXOF("ckdpub", pk_par || ser32(i), salt_par)*.
 - Let *I = Read(cxof, n_tweak)*.
 - Let *pk_i = CombinePublic(pk_par, I)*.
 - Let *salt_i = Read(cxof, 32)*.
