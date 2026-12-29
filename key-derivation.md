@@ -72,7 +72,7 @@ This construction diverges from BIP32 in the following ways:
 
 We utilize xSHA256 defined in BIP-??? as a customizable extendable-output function (cXOF).[^xsha256-not-hkdf]
 Each derivation step passes *cXOF* a tag unique to the step and the number of bytes it needs, and splits the output itself.
-*cXOF* prefixes the tag with "mskd/" and appends *ser32(alg_id)*, where *alg_id* is the *alg_id* of the profile in use.
+*cXOF* prefixes the tag with "BIP????/" and appends *ser32(alg_id)*, where *alg_id* is the *alg_id* of the profile in use.
 
 #### cXOF
 
@@ -85,7 +85,7 @@ Input:
 
 The algorithm *cXOF(tag, data, n, salt)* is defined as:
 
-- Let *name = "mskd/" || tag || ser32(alg_id)*.
+- Let *name = "BIP???/" || tag || ser32(alg_id)*.
 - If *salt* is given, let *data = salt || data*.
 - Return *xSHA256<sub>name</sub>(data, n)*.
 
