@@ -175,8 +175,9 @@ The algorithm *CKDpriv((sk_par, cc_par), i)* is defined as:
 
 - If *cc_par* is absent (first unhardened step):
   - Let *cc_par = cXOF("chain-code", sk_par, 32)*.
-- Let *(I, cc_i) = Tweak(PublicKey(sk_par), cc_par, i)*; fail if that fails.
-- Let *sk_i = TweakSecret(sk_par, I)*.
+- Let *pk_par = PublicKey(sk_par)*; fail if that fails.
+- Let *(I, cc_i) = Tweak(pk_par, cc_par, i)*.
+- Let *sk_i = TweakSecret(sk_par, I)*; fail if that fails.
 - Return *(sk_i, cc_i)*.
 
 The extended public key of *(sk_i, cc_i)* is *(PublicKey(sk_i), cc_i)*.
@@ -193,16 +194,16 @@ Input:
 
 The algorithm *CKDpub((pk_par, cc_par), i)* is defined as:
 
-- Let *(I, cc_i) = Tweak(pk_par, cc_par, i)*; fail if that fails.
-- Let *pk_i = TweakPublic(pk_par, I)*.
+- Let *(I, cc_i) = Tweak(pk_par, cc_par, i)*.
+- Let *pk_i = TweakPublic(pk_par, I)*; fail if that fails.
 - Return *(pk_i, cc_i)*.
-
-*TweakPublic(PublicKey(sk_par), I)* MUST equal *PublicKey(TweakSecret(sk_par, I))*.
 
 ### Algorithm Profiles
 
 A profile defines key derivation for one parameter set of one algorithm.
 Two parameter sets of the same algorithm that produce different public keys from the same secret MUST use different *alg_id* values.
+
+Every function of a profile MUST use the same secret key encoding and the same public key encoding.
 
 Each profile MUST specify the following.
 
@@ -224,33 +225,49 @@ A profile has unhardened support if it specifies the following:
 | *TweakSecret* | Tweak the parent secret key with *n_tweak* bytes read from the cXOF to create the child secret key |
 | *TweakPublic* | Tweak the parent public key with *n_tweak* bytes read from the cXOF to create the child public key |
 
+#### ToKey
+
+Input:
+
+- The pseudo random bytes *I*: an *n_key*-byte array
+
+The function *ToKey(I)* computes the secret key from the pseudo random bytes. It returns the secret key as a *len_sk*-byte array.
+
+This function MAY fail.
+
 #### PublicKey
 
 Input:
 
 - The secret key *sk*: a *len_sk*-byte array
 
-The algorithm *PublicKey(sk)* is defined by the profile. It returns the public key as a *len_pk*-byte array.
+The function *PublicKey(sk)* computes the public key from the secret key. It returns the public key as a *len_pk*-byte array.
+
+This function MAY fail.
 
 #### TweakSecret
 
 Input:
 
 - The parent secret key *sk_par*: a *len_sk*-byte array
-- The pseudo random bytes *I*: a byte array of *n_tweak* length, the first bytes read from the cXOF
+- The pseudo random bytes *I*: an *n_tweak*-byte array
 
-The function *TweakSecret(sk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child secret key as a *len_sk*-byte array.
-The function MAY fail. // TODO: what to do on failure conditions
+The function *TweakSecret(sk_par, I)* computes the child secret key from the parent secret key and the pseudo random bytes. It returns the child secret key as a *len_sk*-byte array.
+
+This function MAY fail.
 
 #### TweakPublic
 
 Input:
 
 - The parent public key *pk_par*: a *len_pk*-byte array
-- The pseudo random bytes *I*: a byte array of *n_tweak* length, the first bytes read from the cXOF
+- The pseudo random bytes *I*: an *n_tweak*-byte array
 
-The function *TweakPublic(pk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child public key as a *len_pk*-byte array.
-The function MAY fail. // TODO: what to do on failure conditions
+The function *TweakPublic(pk_par, I)* computes the child public key from the parent public key and the pseudo random bytes. It returns the child public key as a *len_pk*-byte array.
+
+For every *sk_par* and *I*, *TweakPublic(PublicKey(sk_par), I)* MUST equal *PublicKey(TweakSecret(sk_par, I))*.
+
+This function MAY fail.
 
 #### KeyIdentifier
 
@@ -268,7 +285,7 @@ Input:
 
 - The secret key *sk*: a *len_sk*-byte array
 
-The algorithm *SecretKeyIdentifier(sk)* is defined by the profile. It returns the key identifier as a 20-byte array.
+The function *SecretKeyIdentifier(sk)* computes a key identifier as a 20-byte array from the secret key.
 
 ##### PublicKeyIdentifier
 
@@ -278,7 +295,7 @@ Input:
 
 - The public key *pk*: a *len_pk*-byte array
 
-The algorithm *PublicKeyIdentifier(pk)* is defined by the profile. It returns the key identifier as a 20-byte array.
+The function *PublicKeyIdentifier(pk)* computes a key identifier as a 20-byte array from the public key.
 
 ### Extended Key Serialization
 
