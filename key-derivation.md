@@ -68,42 +68,23 @@ This construction diverges from BIP32 in the following ways:
 ### Customizable Extendable Output Function (cXOF)
 
 We utilize xSHA256 defined in BIP-??? as a customizable extendable-output function (cXOF).[^xsha256-not-hkdf]
-Each derivation step passes *InstantiateCXOF* a tag unique to the step.
-*InstantiateCXOF* prefixes the tag with "mskd/" and appends *ser32(alg_id)*, where *alg_id* is the *alg_id* of the profile in use.
+Each derivation step passes *cXOF* a tag unique to the step and the number of bytes it needs, and splits the output itself.
+*cXOF* prefixes the tag with "mskd/" and appends *ser32(alg_id)*, where *alg_id* is the *alg_id* of the profile in use.
 
-#### InstantiateCXOF
+#### cXOF
 
 Input:
 
 - The tag string *tag*: a string
 - The input data *data*: a byte array, encoded differently depending on the derivation step (master, hardened, unhardened)
+- The output length *n*: an integer with *1 ≤ n ≤ 2<sup>37</sup>*
 - The optional salt *salt*: a 32-byte array
 
-The algorithm *InstantiateCXOF(tag, data, salt)* is defined as:
+The algorithm *cXOF(tag, data, n, salt)* is defined as:
 
-- Let *tag = "mskd/" || tag || ser32(alg_id)*.
+- Let *name = "mskd/" || tag || ser32(alg_id)*.
 - If *salt* is given, let *data = salt || data*.
-- Let *ctr = 0*.
-- Return the xSHA256 instance *(tag, data, ctr)*.
-
-#### Read
-
-Input:
-
-- The xSHA256 instance *cxof*: an instance returned by *InstantiateCXOF*
-- The output length *n*: a non-negative integer
-
-The algorithm *Read(cxof, n)* is defined as:
-
-- Let *out* be the empty byte array.
-- While *len(out) < n*:
-  - Fail if *ctr ≥ 2<sup>32</sup>*.[^xsha256-upper-bound]
-  - Let *out = out || hash<sub>tag</sub>(ser32(len(data)) || data || ser32(ctr))*.
-  - Let *ctr = ctr + 1*.
-- Return *out[0:n]*.
-
-*Read* updates the counter of *cxof*, so each call starts at the next counter block. Output from previous calls MUST NOT be returned by subsequent calls.
-Bytes of the last block beyond *n* are discarded and no later call returns them.[^xof-rejection-sampling]
+- Return *xSHA256<sub>name</sub>(data, n)*.
 
 ### Symmetric Key Derivation
 
@@ -122,13 +103,12 @@ Input:
 
 The algorithm *DeriveSecretKey(tag, data)* is defined as:
 
-- Let *cxof = InstantiateCXOF(tag, data)*.
-- Let *sk = ToKey(Read(cxof, n_key))*; fail if that fails.
+- Let *sk = ToKey(cXOF(tag, data, n_key))*; fail if that fails.
 - Return *sk*.
 
 #### Master Key Generation
 
-Every algorithm derives its master key from the seed, with a tag that *InstantiateCXOF* makes specific to the algorithm.[^master-domain-separation]
+Every algorithm derives its master key from the seed, with a tag that *cXOF* makes specific to the algorithm.[^master-domain-separation]
 
 Input:
 
@@ -182,8 +162,7 @@ Input:
 
 The algorithm *GenerateChainCode(sk)* is defined as:
 
-- Let *cxof = InstantiateCXOF("generate-chain-code", sk)*.
-- Let *cc = Read(cxof, 32)*.
+- Let *cc = cXOF("generate-chain-code", sk, 32)*.
 - Return *cc*.
 
 The extended secret key is *(sk, cc)*, where *sk* is the secret key passed to *GenerateChainCode*.
@@ -203,9 +182,9 @@ Input:
 The algorithm *Tweak(pk_par, cc_par, i)* is defined as:
 
 - Fail if *i ≥ 2<sup>31</sup>*.
-- Let *cxof = InstantiateCXOF("tweak", pk_par || ser32(i), cc_par)*.
-- Let *I = Read(cxof, n_tweak)*.
-- Let *cc = Read(cxof, 32)*.
+- Let *out = cXOF("tweak", pk_par || ser32(i), n_tweak + 32, cc_par)*.
+- Let *I = out[0:n_tweak]*.
+- Let *cc = out[n_tweak:n_tweak + 32]*.
 - Return *(I, cc)*.
 
 #### CKDpriv: Unhardened Private Child Key Derivation
@@ -400,15 +379,9 @@ TODO
     BIP32 gets prefixes such as `xpub` by choosing version bytes for a fixed 78-byte payload, but with variable length key data the leading Base58 characters change with the length.
     Base58 conversion also takes quadratic time in the input length, and its 4-byte checksum lacks the error detection guarantees of a BCH code.
 
-[^xsha256-upper-bound]: The counter is 4 bytes, so you get 2 to the 32 blocks. And Each block is 32 bytes.
-
 [^xsha256-not-hkdf]: **Why is xSHA256 used instead of HKDF?**  
     HKDF ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) is a standard way to derive keys from secret inputs, but it is slower.
     It computes HMAC once to process the input (that is already uniformally random, so the extract step is redundant) and once more for every output block, and each HMAC takes at least two calls of the SHA-512 compression function.
-
-[^xof-rejection-sampling]:
-    A profile whose secret key derivation may need rejection sampling, or any other method that needs more pseudo random bytes than *n_key* or *n_tweak*, can call *Read* again on the same cXOF.
-    Each call hashes counter values that no earlier call used, so its output is independent of the one before it.
 
 [^generic-key-identifier]: **Why allow a key identifier computed from the secret key?**  
     Generating the public key from secret key material may be computationally expensive for some signing algorithms (e.g. hash-based digital signature).
