@@ -92,20 +92,6 @@ Symmetric key derivation computes a secret key deterministically from pseudo ran
 The secret key is the output of the cXOF parsed by *ToKey*.
 No tweak is applied to the parent key.
 
-#### DeriveSecretKey
-
-This function derives a secret key from secret input data.
-
-Input:
-
-- The tag string *tag*: a string
-- The input data *data*: a byte array
-
-The algorithm *DeriveSecretKey(tag, data)* is defined as:
-
-- Let *sk = ToKey(cXOF(tag, data, n_key))*; fail if that fails.
-- Return *sk*.
-
 #### Master Key Generation
 
 Every algorithm derives its master key from the seed, with a tag that *cXOF* makes specific to the algorithm.[^master-domain-separation]
@@ -116,7 +102,7 @@ Input:
 
 The algorithm *MasterKeyGen(S)* is defined as:
 
-- Let *sk_m = DeriveSecretKey("master-derivation", S)*; fail if that fails.
+- Let *sk_m = ToKey(cXOF("master-derivation", S, n_key))*; fail if that fails.
 - Return *sk_m*.
 
 *sk_m* is the algorithm specific master secret key.
@@ -137,37 +123,21 @@ Input:
 The algorithm *CKDprivHardened(sk_par, i)* is defined as:
 
 - Fail if *i < 2<sup>31</sup>*.
-- Let *sk_i = DeriveSecretKey("ckdpriv-hardened", sk_par || ser32(i))*; fail if that fails.
+- Let *sk_i = ToKey(cXOF("ckdpriv-hardened", sk_par || ser32(i), n_key))*; fail if that fails.
 - Return *sk_i*.
 
 ### Unhardened Key Derivation
 
 Unhardened derivation requires keys that can be rerandomized, meaning anyone holding a public key and a tweak can compute the public key that matches the tweaked secret key.
 
-Unhardened derivation starts from a parent secret key derived by [symmetric key derivation](#symmetric-key-derivation) and computes its chain code with *GenerateChainCode*.
+Unhardened derivation starts from a parent secret key *sk* derived by [symmetric key derivation](#symmetric-key-derivation).
+The first unhardened step MUST derive the chain code *cc* from *sk*, not from *PublicKey(sk)*, as [CKDpriv](#ckdpriv-unhardened-private-child-key-derivation) specifies.[^chain-code-from-secret]
+The extended secret key of *sk* is *(sk, cc)* and its extended public key is *(PublicKey(sk), cc)*.
+// TODO: should we domain separate with the current depth? child index?
+
 *CKDpriv* and *CKDpub* then derive each child by applying a [tweak](#tweak) to the parent key that is computed from the parent public key, the child index and the parent chain code.
-The chain code is an additional 32 bytes read from the cXOF, after the tweak.
 
 All functions in this section MUST fail if the profile has no unhardened support.
-
-#### GenerateChainCode
-
-This function computes the chain code that unhardened derivation starts from.
-The chain code is derived from the secret key, not the public key.[^chain-code-from-secret]
-It MUST only be applied to a secret key derived by [symmetric key derivation](#symmetric-key-derivation).
-
-Input:
-
-- The secret key *sk*: a *len_sk*-byte array
-
-The algorithm *GenerateChainCode(sk)* is defined as:
-
-- Let *cc = cXOF("generate-chain-code", sk, 32)*.
-- Return *cc*.
-
-The extended secret key is *(sk, cc)*, where *sk* is the secret key passed to *GenerateChainCode*.
-The extended public key is *(PublicKey(sk), cc)*.
-// TODO: should we domain separate with the current depth? child index?
 
 #### Tweak
 
@@ -194,17 +164,18 @@ This function derives an unhardened child extended secret key from a parent exte
 Input:
 
 - The parent secret key *sk_par*: a *len_sk*-byte array
-- The parent chain code *cc_par*: a 32-byte array
+- The parent chain code *cc_par*: a 32-byte array, MAY be absent only if *sk_par* was derived by [symmetric key derivation](#symmetric-key-derivation)
 - The child index *i*: a 32 bit integer
 
 The algorithm *CKDpriv((sk_par, cc_par), i)* is defined as:
 
+- If *cc_par* is absent (first unhardened step):
+  - Let *cc_par = cXOF("chain-code", sk_par, 32)*.
 - Let *(I, cc_i) = Tweak(PublicKey(sk_par), cc_par, i)*; fail if that fails.
 - Let *sk_i = TweakSecret(sk_par, I)*.
 - Return *(sk_i, cc_i)*.
 
 The extended public key of *(sk_i, cc_i)* is *(PublicKey(sk_i), cc_i)*.
-
 
 #### CKDpub: Unhardened Public Child Key Derivation
 
