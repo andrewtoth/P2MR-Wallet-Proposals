@@ -329,12 +329,6 @@ Seeds, BIP39 mnemonics, the BIP32 master key and the BIP32 master fingerprint ar
 
 TODO Add table
 
-## Security Considerations
-
-### extended public keys
-
-TODO:  extended public keys using bip32 as is should be considered as sensitive as the private keys.
-
 ## Reference Implementation
 
 TODO
