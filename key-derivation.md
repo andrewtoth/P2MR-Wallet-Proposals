@@ -1,7 +1,8 @@
 ```
   BIP: ?
   Title: Multi-Scheme Key Derivation
-  Authors: TODO
+  Authors: Armin Sabouri <me@arminsabouri.com>
+           Yuval Kogman <nothingmuch@woobling.org>
   Status: Draft
   Type: Specification
   Assigned: ?
