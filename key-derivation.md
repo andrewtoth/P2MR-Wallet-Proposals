@@ -58,7 +58,7 @@ This document does not assume specific cryptographic schemes. Instead, it genera
 
 This construction diverges from BIP32 in the following ways:
 
-- We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps (functions [CombineSecret](#combinesecret) and [CombinePublic](#combinepublic)).
+- We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic tweak steps (functions [TweakSecret](#tweaksecret) and [TweakPublic](#tweakpublic)).
 - We use a [customizable extendable output function (cXOF)](#customizable-extendable-output-function-cxof) to extend the output to the required length.
 - We define a new extended key serialization and encoding.
 - The chain code is no longer required for hardened derivation.[^no-hardened-chain-code]
@@ -109,7 +109,7 @@ Bytes of the last block beyond *n* are discarded and no later call returns them.
 
 Symmetric key derivation computes a secret key deterministically from pseudo random bytes read from the cXOF.
 The secret key is the output of the cXOF parsed by *ToKey*.
-No combine step is applied to the parent key.
+No tweak is applied to the parent key.
 
 #### DeriveSecretKey
 
@@ -165,7 +165,7 @@ The algorithm *CKDprivHardened(sk_par, i)* is defined as:
 Unhardened derivation requires keys that can be rerandomized, meaning anyone holding a public key and a tweak can compute the public key that matches the tweaked secret key.
 
 Unhardened derivation starts from a parent secret key derived by [symmetric key derivation](#symmetric-key-derivation) and computes its chain code with *GenerateChainCode*.
-*CKDpriv* and *CKDpub* then derive each child by combining the parent public key with a [tweak](#tweak) that is computed from the parent public key, the child index and the parent chain code.
+*CKDpriv* and *CKDpub* then derive each child by applying a [tweak](#tweak) to the parent key that is computed from the parent public key, the child index and the parent chain code.
 The chain code is an additional 32 bytes read from the cXOF, after the tweak.
 
 All functions in this section MUST fail if the profile has no unhardened support.
@@ -221,12 +221,11 @@ Input:
 The algorithm *CKDpriv((sk_par, cc_par), i)* is defined as:
 
 - Let *(I, cc_i) = Tweak(PublicKey(sk_par), cc_par, i)*; fail if that fails.
-- Let *sk_i = CombineSecret(sk_par, I)*.
+- Let *sk_i = TweakSecret(sk_par, I)*.
 - Return *(sk_i, cc_i)*.
 
 The extended public key of *(sk_i, cc_i)* is *(PublicKey(sk_i), cc_i)*.
 
-// TODO: rename combine functions to tweak (tweakPublic, tweakSecret)
 
 #### CKDpub: Unhardened Public Child Key Derivation
 
@@ -241,10 +240,10 @@ Input:
 The algorithm *CKDpub((pk_par, cc_par), i)* is defined as:
 
 - Let *(I, cc_i) = Tweak(pk_par, cc_par, i)*; fail if that fails.
-- Let *pk_i = CombinePublic(pk_par, I)*.
+- Let *pk_i = TweakPublic(pk_par, I)*.
 - Return *(pk_i, cc_i)*.
 
-*CombinePublic(PublicKey(sk_par), I)* MUST equal *PublicKey(CombineSecret(sk_par, I))*.
+*TweakPublic(PublicKey(sk_par), I)* MUST equal *PublicKey(TweakSecret(sk_par, I))*.
 
 ### Algorithm Profiles
 
@@ -268,8 +267,8 @@ A profile has unhardened support if it specifies the following:
 | Field | Meaning |
 | --- | --- |
 | *n_tweak* | Number of bytes read from the cXOF for each unhardened child key, greater than 0 |
-| *CombineSecret* | Combine parent secret key material with *n_tweak* bytes read from the cXOF to create child secret key |
-| *CombinePublic* | Combine parent public key material with *n_tweak* bytes read from the cXOF to create child public key |
+| *TweakSecret* | Tweak the parent secret key with *n_tweak* bytes read from the cXOF to create the child secret key |
+| *TweakPublic* | Tweak the parent public key with *n_tweak* bytes read from the cXOF to create the child public key |
 
 #### PublicKey
 
@@ -279,24 +278,24 @@ Input:
 
 The algorithm *PublicKey(sk)* is defined by the profile. It returns the public key as a *len_pk*-byte array.
 
-#### CombineSecret
+#### TweakSecret
 
 Input:
 
 - The parent secret key *sk_par*: a *len_sk*-byte array
 - The pseudo random bytes *I*: a byte array of *n_tweak* length, the first bytes read from the cXOF
 
-The function *CombineSecret(sk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child secret key as a *len_sk*-byte array.
+The function *TweakSecret(sk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child secret key as a *len_sk*-byte array.
 The function MAY fail. // TODO: what to do on failure conditions
 
-#### CombinePublic
+#### TweakPublic
 
 Input:
 
 - The parent public key *pk_par*: a *len_pk*-byte array
 - The pseudo random bytes *I*: a byte array of *n_tweak* length, the first bytes read from the cXOF
 
-The function *CombinePublic(pk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child public key as a *len_pk*-byte array.
+The function *TweakPublic(pk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child public key as a *len_pk*-byte array.
 The function MAY fail. // TODO: what to do on failure conditions
 
 #### KeyIdentifier
