@@ -62,9 +62,9 @@ This construction diverges from BIP32 in the following ways:
 - We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps (functions [CombineSecret](#combinesecret) and [CombinePublic](#combinepublic)).
 - We use a [customizable extendable output function(cXOF)](#customizable-extendable-output-function-cxof) to extend the output to the required length.
 - We define a new extended key serialization and encoding.
-- The chaincode is no longer required for hardened derivation.[^no-hardened-chain-code]
+- The chain code is no longer required for hardened derivation.[^no-hardened-chain-code]
 - Unhardened derivation is optionally defined.
-- Master keys use a different domain seperation tag.[^master-domain-separation]
+- Master keys use a different domain separation tag.[^master-domain-separation]
 
 ### Customizable Extendable Output Function (cXOF)
 
@@ -76,7 +76,7 @@ Each tag starts with "MSKD/" and MUST be followed by a string unique to the step
 
 Input:
 
-- The tag string *tag*: string
+- The tag string *tag*: a string
 - The input data *data*: a byte array. encoded differently depending on the derivation step (master, hardened, unhardened)
 - The optional salt *salt*: a 32-byte array
 
@@ -134,9 +134,9 @@ Keys of these profiles have no salt.
 
 Input:
 
-- The algorithm identifier *alg_id*: 32 bit integer
+- The algorithm identifier *alg_id*: a 32 bit integer
 - The parent secret key *sk_par*: a *len_sk*-byte array
-- The child index *i*: 32 bit integer
+- The child index *i*: a 32 bit integer
 
 The algorithm *CKDprivHardenedOnly(sk_par, i, alg_id)* is defined as:
 
@@ -152,15 +152,15 @@ The algorithm *CKDprivHardenedOnly(sk_par, i, alg_id)* is defined as:
 #### CKDpriv: Private Child Key Derivation
 
 This function derives an extended child secret key from an extended parent secret key, for profiles with unhardened support.
-Every key of these profiles has a salt (which plays the role of the BIP-32 chaincode).
+Every key of these profiles has a salt (which plays the role of the BIP32 chain code).
 Hardened children do not use the parent salt.[^no-hardened-chain-code]
 
 Input:
 
-- The algorithm identifier *alg_id*: 32 bit integer
+- The algorithm identifier *alg_id*: a 32 bit integer
 - The parent secret key *sk_par*: a *len_sk*-byte array
 - The parent salt *salt_par*: a 32-byte array
-- The child index *i*: 32 bit integer
+- The child index *i*: a 32 bit integer
 
 The algorithm *CKDpriv((sk_par, salt_par), i, alg_id)* is defined as:
 
@@ -181,12 +181,12 @@ The algorithm *CKDpriv((sk_par, salt_par), i, alg_id)* is defined as:
 
 Derive the next child extended public key from the parent extended public key and parent salt.
 This function MUST only be called when the algorithm profile allows for unhardened derivation.
-This function MUST be called with a 32-byte salt (which plays the role of the BIP-32 chaincode).
+This function MUST be called with a 32-byte salt (which plays the role of the BIP32 chain code).
 
 Input:
 
 - The algorithm identifier *alg_id*: a 32 bit integer
-- The parent public key *pk_par*: a *len_pk*-byte array, defined by the profile
+- The parent public key *pk_par*: a *len_pk*-byte array
 - The parent salt *salt_par*: a 32-byte array
 - The child index *i*: a 32 bit integer
 
@@ -229,7 +229,7 @@ Each profile MUST specify the following.
 
 Input:
 
-- The secret key *sk*: a *len_sk*-byte array, defined by the profile
+- The secret key *sk*: a *len_sk*-byte array
 
 The algorithm *PublicKey(sk)* is defined by the profile. It returns the public key as a *len_pk*-byte array.
 
@@ -237,7 +237,7 @@ The algorithm *PublicKey(sk)* is defined by the profile. It returns the public k
 
 Input:
 
-- The parent secret key *sk_par*: a *len_sk*-byte array, defined by the profile
+- The parent secret key *sk_par*: a *len_sk*-byte array
 - The pseudo random bytes *I*: a byte array of *n_tweak* length, the first bytes read from the cXOF
 
 The function *CombineSecret(sk_par, I)* is defined by the profile. It returns the child secret key as a *len_sk*-byte array.
@@ -247,7 +247,7 @@ The function MAY fail. // TODO: what to do on failure conditions
 
 Input:
 
-- The parent public key *pk_par*: a *len_pk*-byte array, defined by the profile
+- The parent public key *pk_par*: a *len_pk*-byte array
 - The pseudo random bytes *I*: a byte array of *n_tweak* length, the first bytes read from the cXOF
 
 The function *CombinePublic(pk_par, I)* is defined by the profile, only if the profile has unhardened support. It returns the child public key as a *len_pk*-byte array.
@@ -267,7 +267,7 @@ This function computes a key identifier from a secret key.
 
 Input:
 
-- The secret key *sk*: a *len_sk*-byte array, defined by the profile
+- The secret key *sk*: a *len_sk*-byte array
 
 The algorithm *SecretKeyIdentifier(sk)* is defined by the profile. It returns the key identifier as a 20-byte array.
 
@@ -277,7 +277,7 @@ This function computes a key identifier from a public key.
 
 Input:
 
-- The public key *pk*: a *len_pk*-byte array, defined by the profile
+- The public key *pk*: a *len_pk*-byte array
 
 The algorithm *PublicKeyIdentifier(pk)* is defined by the profile. It returns the key identifier as a 20-byte array.
 
