@@ -51,6 +51,7 @@ The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" are to be in
 - The function *x[i:j]*, where *x* is a byte array and *i, j ≥ 0*, returns a *(j - i)*-byte array with a copy of the *i*-th byte (inclusive) to the *j*-th byte (exclusive) of *x*.
 - The function *len(x)*, where *x* is a byte array, returns the length of *x* in bytes.
 - Every function operates under one [algorithm profile](#algorithm-profiles). *alg_id*, *n_key*, *n_tweak*, *len_sk* and *len_pk* denote the fields of that profile.
+- A hardened path step *j'* denotes *CKDprivHardened* with child index *i = j*, and an unhardened path step *j* denotes *CKDpriv* or *CKDpub* with *i = j*.
 
 ### Overview
 
@@ -62,11 +63,12 @@ This construction diverges from BIP32 in the following ways:
 
 - We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic tweak steps (functions [TweakSecret](#tweaksecret) and [TweakPublic](#tweakpublic)).
 - We use a [customizable extendable output function (cXOF)](#customizable-extendable-output-function-cxof) to extend the output to the required length.
-- We define a new extended key serialization and encoding.
+- We define a new extended key serialization and encoding.[^why-bech32m]
 - The chain code is no longer required for hardened derivation.[^no-hardened-chain-code]
 - Unhardened derivation is optionally defined.
 - Master keys use a different domain separation tag.[^master-domain-separation]
-- Child indices are 64-bit integers, and hardened indices start at *2<sup>63</sup>*.[^why-64-bit-index]
+- Child indices are 64-bit integers.[^why-64-bit-index]
+- The domain separation tag seperates hardened from unhardened children.[^hardened-by-tag]
 
 ### Customizable Extendable Output Function (cXOF)
 
@@ -117,7 +119,6 @@ The algorithm *MasterKeyGen(S)* is defined as:
 This function derives a hardened child secret key from a parent secret key, for every profile.
 It does not use a chain code.[^no-hardened-chain-code]
 It MUST NOT be applied to a secret key derived by *CKDpriv*.
-A hardened path step *a'* denotes the child index *i = a + 2<sup>63</sup>*.
 
 Input:
 
@@ -126,7 +127,6 @@ Input:
 
 The algorithm *CKDprivHardened(sk_par, i)* is defined as:
 
-- Fail if *i < 2<sup>63</sup>*.
 - Let *sk_i = ToKey(cXOF("ckdpriv-hardened", sk_par || ser64(i), n_key))*; fail if that fails.
 - Return *sk_i*.
 
@@ -155,7 +155,6 @@ Input:
 
 The algorithm *Tweak(pk_par, cc_par, i)* is defined as:
 
-- Fail if *i ≥ 2<sup>63</sup>*.
 - Let *out = cXOF("tweak", pk_par || ser64(i), n_tweak + 32, cc_par)*.
 - Let *I = out[0:n_tweak]*.
 - Let *cc = out[n_tweak:n_tweak + 32]*.
@@ -309,8 +308,10 @@ An extended key serializes to the following bytes, in order.
 | 1 | depth | as in BIP32 |
 | 4 | parent fingerprint | as in [KeyIdentifier](#keyidentifier), *0x00000000* for an algorithm master |
 | 8 | child number | *ser64(i)* for child index *i*, *0x0000000000000000* for an algorithm master |
-| 32 | chain code | Only present for keys derived by unhardened derivation, for both secret and public keys |
+| 32 | chain code | The chain code for an extended public key or an extended secret key derived by unhardened derivation, 32 zero bytes otherwise |
 | *len_sk* or *len_pk* | key data | The key material, either public or secret |
+
+A chain code MUST only be ommited when a extended secret key was derived by symmetric key derivation. *CKDpriv* treats its chain code as absent.
 
 The extended key is encoded with Bech32m ([BIP350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) under the 1023-character limit that [BIP352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki) defines.[^why-bech32m]
 
@@ -336,6 +337,8 @@ A decoder MUST reject the key if any of the following holds.
 - The HRP is public and the profile has no unhardened support. Hardened-only profiles have no extended public key.
 - The key data is not *len_sk* bytes for a secret HRP.
 - The key data is not *len_pk* bytes for a public HRP.
+- The HRP is public and the chain code is zero.
+- The HRP is secret, the chain code is nonzero, and the depth is 0 or the profile has no unhardened support.
 - The profile reports the key data as invalid.
 
 ## Backwards Compatibility
@@ -392,3 +395,7 @@ TODO
     Off-chain protocols that update keys frequently may exceed *2<sup>31</sup>* children.
     With a 32-bit index such a protocol needs a second derivation level, which emulates one large index with two 31-bit indices.
     The 4 extra bytes per derivation step add negligible hashing cost.
+    A constrained device can store 32-bit indices and set the other 32 bits to 0.
+
+[^hardened-by-tag]:  
+    Hardened and unhardened derivation are domain separated by different cXOF tags instead of the most significant bit of the child index. Both derivations use the full 64-bit index range.
