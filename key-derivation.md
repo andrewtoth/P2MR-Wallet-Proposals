@@ -114,7 +114,7 @@ The algorithm *MasterKeyGen(S)* is defined as:
 
 This function derives a hardened child secret key from a parent secret key, for every profile.
 It does not use a chain code.[^no-hardened-chain-code]
-It MUST NOT be applied to a secret key derived by *CKDpriv*.[^no-hardened-below-unhardened]
+It MUST NOT be applied to a secret key derived by *CKDpriv*.
 
 Input:
 
@@ -366,7 +366,3 @@ TODO
 [^chain-code-from-secret]: **Why is the chain code derived from the secret key?**  
     A public key is revealed when its output is spent.
     A chain code computed from the public key would let anyone who sees it derive every unhardened child.
-
-[^no-hardened-below-unhardened]: **Why does hardened derivation not follow unhardened derivation?**  
-    An unhardened child secret key together with the parent extended public key reveals the parent secret key, so hardened children below it would not be isolated.
-    Keeping the two derivations separate also lets each function serve one kind of node.
