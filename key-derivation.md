@@ -44,6 +44,7 @@ The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" are to be in
 ### Notation
 
 - *ser32(i)*: serialize a 32-bit unsigned integer *i* as a 4-byte sequence, most significant byte first.
+- *ser64(i)*: serialize a 64-bit unsigned integer *i* as an 8-byte sequence, most significant byte first.
 - Variables postfixed with *_par* are parent related key material.
 - *||* denotes byte array concatenation.
 - A string in double quotes denotes its UTF-8 encoding as a byte array.
@@ -65,6 +66,7 @@ This construction diverges from BIP32 in the following ways:
 - The chain code is no longer required for hardened derivation.[^no-hardened-chain-code]
 - Unhardened derivation is optionally defined.
 - Master keys use a different domain separation tag.[^master-domain-separation]
+- Child indices are 64-bit integers, and hardened indices start at *2<sup>63</sup>*.[^why-64-bit-index]
 
 ### Customizable Extendable Output Function (cXOF)
 
@@ -115,16 +117,17 @@ The algorithm *MasterKeyGen(S)* is defined as:
 This function derives a hardened child secret key from a parent secret key, for every profile.
 It does not use a chain code.[^no-hardened-chain-code]
 It MUST NOT be applied to a secret key derived by *CKDpriv*.
+A hardened path step *a'* denotes the child index *i = a + 2<sup>63</sup>*.
 
 Input:
 
 - The parent secret key *sk_par*: a *len_sk*-byte array
-- The child index *i*: a 32 bit integer
+- The child index *i*: a 64-bit integer
 
 The algorithm *CKDprivHardened(sk_par, i)* is defined as:
 
-- Fail if *i < 2<sup>31</sup>*.
-- Let *sk_i = ToKey(cXOF("ckdpriv-hardened", sk_par || ser32(i), n_key))*; fail if that fails.
+- Fail if *i < 2<sup>63</sup>*.
+- Let *sk_i = ToKey(cXOF("ckdpriv-hardened", sk_par || ser64(i), n_key))*; fail if that fails.
 - Return *sk_i*.
 
 ### Unhardened Key Derivation
@@ -148,12 +151,12 @@ Input:
 
 - The parent public key *pk_par*: a *len_pk*-byte array
 - The parent chain code *cc_par*: a 32-byte array
-- The child index *i*: a 32 bit integer
+- The child index *i*: a 64-bit integer
 
 The algorithm *Tweak(pk_par, cc_par, i)* is defined as:
 
-- Fail if *i ≥ 2<sup>31</sup>*.
-- Let *out = cXOF("tweak", pk_par || ser32(i), n_tweak + 32, cc_par)*.
+- Fail if *i ≥ 2<sup>63</sup>*.
+- Let *out = cXOF("tweak", pk_par || ser64(i), n_tweak + 32, cc_par)*.
 - Let *I = out[0:n_tweak]*.
 - Let *cc = out[n_tweak:n_tweak + 32]*.
 - Return *(I, cc)*.
@@ -166,7 +169,7 @@ Input:
 
 - The parent secret key *sk_par*: a *len_sk*-byte array
 - The parent chain code *cc_par*: a 32-byte array, MAY be absent only if *sk_par* was derived by [symmetric key derivation](#symmetric-key-derivation)
-- The child index *i*: a 32 bit integer
+- The child index *i*: a 64-bit integer
 
 The algorithm *CKDpriv((sk_par, cc_par), i)* is defined as:
 
@@ -186,7 +189,7 @@ Input:
 
 - The parent public key *pk_par*: a *len_pk*-byte array
 - The parent chain code *cc_par*: a 32-byte array
-- The child index *i*: a 32 bit integer
+- The child index *i*: a 64-bit integer
 
 The algorithm *CKDpub((pk_par, cc_par), i)* is defined as:
 
@@ -288,7 +291,7 @@ An extended key serializes to the following bytes, in order.
 | 4 | *alg_id* | Defined by the profile |
 | 1 | depth | as in BIP32 |
 | 4 | parent fingerprint | as in [KeyIdentifier](#keyidentifier), *0x00000000* for an algorithm master |
-| 4 | child number | *ser32(i)* for child index *i*, *0x00000000* for an algorithm master |
+| 8 | child number | *ser64(i)* for child index *i*, *0x0000000000000000* for an algorithm master |
 | 32 | chain code | Only present for keys derived by unhardened derivation, for both secret and public keys |
 | *len_sk* or *len_pk* | key data | The key material, either public or secret |
 
@@ -366,3 +369,8 @@ TODO
 [^chain-code-from-secret]: **Why is the chain code derived from the secret key?**  
     A public key is revealed when its output is spent.
     A chain code computed from the public key would let anyone who sees it derive every unhardened child.
+
+[^why-64-bit-index]: **Why a 64-bit child index instead of a 32-bit one?**  
+    Off-chain protocols that update keys frequently may exceed *2<sup>31</sup>* children.
+    With a 32-bit index such a protocol needs a second derivation level, which emulates one large index with two 31-bit indices.
+    The 4 extra bytes per derivation step add negligible hashing cost.
