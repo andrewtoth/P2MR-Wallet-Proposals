@@ -40,15 +40,13 @@ This document generalizes BIP32 to address these concerns.
 
 The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" are to be interpreted as described in RFC 2119.
 
-As standard conversion functions, we assume:
-
 ### Notation
 
-- ser32(i): serialize a 32-bit unsigned integer i as a 4-byte sequence, most significant byte first.
+- *ser32(i)*: serialize a 32-bit unsigned integer *i* as a 4-byte sequence, most significant byte first.
 - Variables postfixed with *_par* are parent related key material.
-- || denotes byte array concatenation.
+- *||* denotes byte array concatenation.
 - A string in double quotes denotes its UTF-8 encoding as a byte array.
-- The function x[i:j], where x is a byte array and i, j ≥ 0, returns a (j - i)-byte array with a copy of the i-th byte (inclusive) to the j-th byte (exclusive) of x.
+- The function *x[i:j]*, where *x* is a byte array and *i, j ≥ 0*, returns a *(j - i)*-byte array with a copy of the *i*-th byte (inclusive) to the *j*-th byte (exclusive) of *x*.
 - The function *len(x)*, where *x* is a byte array, returns the length of *x* in bytes.
 
 ### Overview
@@ -60,7 +58,7 @@ This document does not assume specific cryptographic schemes. Instead, it genera
 This construction diverges from BIP32 in the following ways:
 
 - We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic combine steps (functions [CombineSecret](#combinesecret) and [CombinePublic](#combinepublic)).
-- We use a [customizable extendable output function(cXOF)](#customizable-extendable-output-function-cxof) to extend the output to the required length.
+- We use a [customizable extendable output function (cXOF)](#customizable-extendable-output-function-cxof) to extend the output to the required length.
 - We define a new extended key serialization and encoding.
 - The chain code is no longer required for hardened derivation.[^no-hardened-chain-code]
 - Unhardened derivation is optionally defined.
@@ -77,7 +75,7 @@ Each derivation step passes *InstantiateCXOF* a tag unique to the step.
 Input:
 
 - The tag string *tag*: a string
-- The input data *data*: a byte array. encoded differently depending on the derivation step (master, hardened, unhardened)
+- The input data *data*: a byte array, encoded differently depending on the derivation step (master, hardened, unhardened)
 - The optional salt *salt*: a 32-byte array
 
 The algorithm *InstantiateCXOF(tag, data, salt)* is defined as:
@@ -108,7 +106,7 @@ Bytes of the last block beyond *n* are discarded and no later call returns them.
 
 ### Master Key Generation
 
-Every algorithm derives its master from the seed, with a distinct algorithm specific tag.[^master-domain-separation]
+Every algorithm derives its master key from the seed, with a tag that *InstantiateCXOF* makes specific to the algorithm.[^master-domain-separation]
 
 Input:
 
@@ -314,8 +312,8 @@ A decoder MUST reject the key if any of the following holds.
 - The version is not *0x00*.
 - The *alg_id* is unknown.
 - The HRP is public and the profile has no unhardened support. Hardened-only profiles have no extended public key.
-- The key data is not *len_sk* bytes for a secret HRP
-- The key data is not *len_pk* bytes for a public HRP
+- The key data is not *len_sk* bytes for a secret HRP.
+- The key data is not *len_pk* bytes for a public HRP.
 - The profile reports the key data as invalid.
 
 ## Backwards Compatibility
