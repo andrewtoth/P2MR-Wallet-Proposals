@@ -346,6 +346,8 @@ A decoder MUST reject the key if any of the following holds.
 
 Seeds, BIP39 mnemonics, the BIP32 master key and the BIP32 master fingerprint are unchanged. Standardized purposes and paths are not affected. Older wallets SHOULD reject the new extended key types and cannot derive keys, by design.
 
+A secp256k1 public key or a derivation path does not reveal whether it was derived with BIP32 or with this document. Standards that build on this document MUST identify the derivation scheme and alg_id explicitly, either with the extended key encoding defined here or with a dedicated field or expression, and MUST NOT infer them from the key type or path. Path standards SHOULD use a new BIP44 purpose rather than reuse one defined for BIP32.
+
 ## Signing Profile Registry
 
 This document defines no specific signing profile.
