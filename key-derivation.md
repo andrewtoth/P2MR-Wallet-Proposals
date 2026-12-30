@@ -24,9 +24,14 @@ Path standards built on BIP32 recommend tree layouts for each output type and/or
 
 Other standards use BIP32 style derivation on other signing algorithms and cryptographic constructions. [SLIP-10](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) applies BIP32 to other elliptic curves (e.g. ed25519) and gives each curve its own master key by keying the master HMAC with a per-curve string. [SLIP-21](https://github.com/satoshilabs/slips/blob/master/slip-0021.md) derives uniform symmetric keys by label rather than by child key index.
 
-Newer multi-scheme derivation constructions, such as [Project Eleven's](https://www.projecteleven.com/blog/generating-post-quantum-keypairs-from-a-single-24word-seed-phrase), only derive keys for cryptographic schemes that do not have keys that exceed 64 bytes (i.e. the output of HMAC-SHA512) and separate the signing algorithm keys past the BIP44 account level. This means an exported secp256k1 account key or master key may leak the secrets of unrelated signing algorithms.
+Newer multi-scheme derivation constructions, such as [Project Eleven's](https://www.projecteleven.com/blog/generating-post-quantum-keypairs-from-a-single-24word-seed-phrase), use [BIP85](https://github.com/bitcoin/bips/blob/master/bip-0085.mediawiki) to derive keys for each signing algorithm from the BIP32 master key.
+Each key is limited to the output of one HMAC-SHA512.
+Additionally, BIP85 only derives hardened children, so algorithms that support unhardened derivation cannot use it to derive child public keys from a parent public key.
 
-Other signing algorithms may not be compatible with BIP32 out of the gate. Some algorithms may require additional key material than what HMAC-SHA512 can produce (e.g. P-521). Others do not support public key derivation (e.g. hash-based digital signature algorithms). And lastly, group operations specific to secp256k1 may impose security concerns if used in combination with other algorithms. Users may need to create multiple disjoint spending paths that use different signing algorithms or hybrid spending paths using different signing algorithms.
+Applying BIP32 directly to other signing algorithms has similar limits.
+Signing algorithms require key material of variable length (e.g. 66 bytes for P-521), and some do not support public key derivation (e.g. hash-based digital signature algorithms).
+Group operations specific to secp256k1 may also impose security concerns if used in combination with other algorithms.
+These limits matter because users may need disjoint or hybrid spending paths that use different signing algorithms.
 
 This document generalizes BIP32 to address these concerns.
 
