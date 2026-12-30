@@ -215,7 +215,6 @@ Each profile MUST specify the following.
 | *len_pk* | Length of the public key encoding in bytes |
 | *ToKey* | define how to compute a *len_sk*-byte secret key from *n_key* bytes read from the cXOF |
 | *PublicKey* | define how to convert secret key to public key |
-| *KeyIdentifier* | define how to compute the 20-byte key identifier |
 
 A profile has unhardened support if it specifies the following:
 
@@ -269,33 +268,44 @@ For every *sk_par* and *I*, *TweakPublic(PublicKey(sk_par), I)* MUST equal *Publ
 
 This function MAY fail.
 
-#### KeyIdentifier
+### Key Identifiers
 
 A key identifier lets software match an extended key to its parent without deriving it (e.g. the parent fingerprint in [Extended Key Serialization](#extended-key-serialization)).
 A matching identifier does not establish that one key is the parent of another, and software MUST NOT rely on it alone.
+The fingerprint of a key is the first 4 bytes of its identifier.
 
-The application chooses whether key identifiers are computed from the secret key or the public key.[^generic-key-identifier]
-Profiles MUST define at least one of these functions.
+The derivation step determines which identifier of the parent key the parent fingerprint uses.[^fingerprint-by-derivation]
 
-##### SecretKeyIdentifier
+| Child derived by | Parent identifier |
+| --- | --- |
+| *CKDsym* | *SecretKeyIdentifier(sk_par)* |
+| *CKDpriv* or *CKDpub* | *PublicKeyIdentifier(pk_par)* |
 
-This function computes a key identifier from a secret key.
+An extended public key MUST carry the same parent fingerprint as its extended secret key.
+
+#### SecretKeyIdentifier
+
+This function computes a 20-byte key identifier from a secret key.
 
 Input:
 
 - The secret key *sk*: a *len_sk*-byte array
 
-The function *SecretKeyIdentifier(sk)* computes a key identifier as a 20-byte array from the secret key.
+The algorithm *SecretKeyIdentifier(sk)* is defined as:
 
-##### PublicKeyIdentifier
+- Return *cXOF("secret-key-identifier", sk, 20)*.
 
-This function computes a key identifier from a public key.
+#### PublicKeyIdentifier
+
+This function computes a 20-byte key identifier from a public key.
 
 Input:
 
 - The public key *pk*: a *len_pk*-byte array
 
-The function *PublicKeyIdentifier(pk)* computes a key identifier as a 20-byte array from the public key.
+The algorithm *PublicKeyIdentifier(pk)* is defined as:
+
+- Return *cXOF("public-key-identifier", pk, 20)*.
 
 ### Extended Key Serialization
 
@@ -307,7 +317,7 @@ An extended key serializes to the following bytes, in order.
 | 1 | version | |
 | 4 | *alg_id* | Defined by the profile |
 | 1 | depth | as in BIP32 |
-| 4 | parent fingerprint | as in [KeyIdentifier](#keyidentifier), *0x00000000* for an algorithm master |
+| 4 | parent fingerprint | as in [Key Identifiers](#key-identifiers), *0x00000000* for an algorithm master |
 | 8 | child number | *ser64(i)* for child index *i*, *0x0000000000000000* for an algorithm master |
 | 32 | chain code | The chain code of the extended public key or extended secret key, 32 zero bytes for a symmetric secret key without a chain code |
 | *len_sk* or *len_pk* | key data | The key material, either public or secret |
@@ -386,8 +396,10 @@ TODO
     HKDF ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) is a standard way to derive keys from secret inputs, but it is slower.
     It computes HMAC once to process the input (that is already uniformally random, so the extract step is redundant) and once more for every output block, and each HMAC takes at least two calls of the SHA-512 compression function.
 
-[^generic-key-identifier]: **Why allow a key identifier computed from the secret key?**  
-    Generating the public key from secret key material may be computationally expensive for some signing algorithms (e.g. hash-based digital signature).
+[^fingerprint-by-derivation]: **Why does the derivation determine the parent fingerprint?**  
+    Generating a public key may be computationally expensive for some signing algorithms (e.g. hash-based digital signatures), so *CKDsym* children use the parent secret key.
+    Additionally, keys derived by *CKDsym* may be used for symmetric algorithms, which have no public key.
+    *CKDpub* only has the parent public key, so *CKDpriv* uses it as well and both compute the same fingerprint.
 
 [^no-hardened-chain-code]: **Why does hardened derivation not use a chain code?**  
     The chain code removes the 1:1 correspondence between parent and child keys.
