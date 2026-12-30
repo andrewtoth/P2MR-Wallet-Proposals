@@ -72,7 +72,7 @@ This construction diverges from BIP32 in the following ways:
 - We define a new extended key serialization and encoding.[^why-bech32m]
 - The chain code is no longer required for hardened derivation.[^no-hardened-chain-code]
 - Unhardened derivation is optionally defined.
-- Master keys use a different domain separation tag.[^master-domain-separation]
+- Master keys use an algorithm specific domain separation tag.[^master-domain-separation]
 - Child indices are 64-bit integers.[^why-64-bit-index]
 - The domain separation tag seperates hardened from unhardened children.[^hardened-by-tag]
 
@@ -101,7 +101,6 @@ The algorithm *cXOF(tag, data, n, salt)* is defined as:
 
 Symmetric key derivation computes a secret key deterministically from pseudo random bytes read from the cXOF.
 The secret key is the output of the cXOF parsed by *ToKey*.
-No tweak is applied to the parent key.
 
 #### Master Key Generation
 
@@ -116,9 +115,7 @@ The algorithm *MasterKeyGen(S)* is defined as:
 - Let *sk_m = ToKey(cXOF("master-derivation", S, n_key))*; fail if that fails.
 - Return *sk_m*.
 
-*sk_m* is the algorithm specific master secret key.
-
-// TODO: remind reader that sk_m is tagged with alg_id which is addded at xof
+*sk_m* is the algorithm specific master secret key. It is domain separated from other master keys by having the algorithm identifier in the tag (which cXOF applies).
 
 #### CKDsym: Symmetric Child Key Derivation
 
@@ -209,6 +206,7 @@ A profile defines key derivation for one parameter set of one algorithm.
 Two parameter sets of the same algorithm that produce different public keys from the same secret MUST use different *alg_id* values.
 
 Every function of a profile MUST use the same secret key encoding and the same public key encoding.
+Every function of a profile MAY fail. We leave it to the profile to define what failure conditions are possible and how to handle them.
 
 Each profile MUST specify the following.
 
@@ -237,8 +235,6 @@ Input:
 
 The function *ToKey(I)* computes the secret key from the pseudo random bytes. It returns the secret key as a *len_sk*-byte array.
 
-This function MAY fail.
-
 #### PublicKey
 
 Input:
@@ -246,8 +242,6 @@ Input:
 - The secret key *sk*: a *len_sk*-byte array
 
 The function *PublicKey(sk)* computes the public key from the secret key. It returns the public key as a *len_pk*-byte array.
-
-This function MAY fail.
 
 #### TweakSecret
 
@@ -257,8 +251,6 @@ Input:
 - The pseudo random bytes *I*: an *n_tweak*-byte array
 
 The function *TweakSecret(sk_par, I)* computes the child secret key from the parent secret key and the pseudo random bytes. It returns the child secret key as a *len_sk*-byte array.
-
-This function MAY fail.
 
 #### TweakPublic
 
@@ -270,8 +262,6 @@ Input:
 The function *TweakPublic(pk_par, I)* computes the child public key from the parent public key and the pseudo random bytes. It returns the child public key as a *len_pk*-byte array.
 
 For every *sk_par* and *I*, *TweakPublic(PublicKey(sk_par), I)* MUST equal *PublicKey(TweakSecret(sk_par, I))*.
-
-This function MAY fail.
 
 ### Key Identifiers
 
@@ -327,7 +317,7 @@ An extended key serializes to the following bytes, in order.
 | 32 | chain code | The chain code of the extended public key or extended secret key, 32 zero bytes for a symmetric secret key without a chain code |
 | *len_sk* or *len_pk* | key data | The key material, either public or secret |
 
-A chain code MUST only be ommited when a extended secret key was derived by symmetric key derivation. *CKDpriv* treats its chain code as absent.
+A chain code MUST only be omitted when an extended secret key was derived by symmetric key derivation. If the next derivation step is *CKDpriv*, *CKDpriv* treats its chain code as absent and computes one.
 
 The extended key is encoded with Bech32m ([BIP350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) under the 1023-character limit that [BIP352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki) defines.[^why-bech32m]
 
