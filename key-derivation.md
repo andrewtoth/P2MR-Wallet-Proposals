@@ -316,7 +316,7 @@ A chain code MUST only be ommited when a extended secret key was derived by symm
 
 The extended key is encoded with Bech32m ([BIP350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) under the 1023-character limit that [BIP352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki) defines.[^why-bech32m]
 
-This document defines version 0. Future upgrades will require a new version.
+This document defines version 0. Future upgrades will require a new version.[^why-1-byte-version]
 
 We define the following human readable prefixes, which separate mainnet and testnet.
 
@@ -375,6 +375,10 @@ TODO
     Bech32m gives every extended key a human readable prefix that names its type and network, and a BCH checksum that detects common transcription errors.
     BIP32 gets prefixes such as `xpub` by choosing version bytes for a fixed 78-byte payload, but with variable length key data the leading Base58 characters change with the length.
     Base58 conversion also takes quadratic time in the input length, and its 4-byte checksum lacks the error detection guarantees of a BCH code.
+
+[^why-1-byte-version]: **Why a 1-byte version instead of 4 bytes as in BIP32?**
+    The 4 version bytes in BIP32 encode the network and key type, and set the Base58 prefix (e.g. `xpub`).
+    The human readable prefix encodes the same information, so the version byte just identifies the serialization format.
 
 [^xsha256-not-hkdf]: **Why is xSHA256 used instead of HKDF?**  
     HKDF ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) is a standard way to derive keys from secret inputs, but it is slower.
