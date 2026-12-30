@@ -52,7 +52,7 @@ The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" are to be in
 - The function *x[i:j]*, where *x* is a byte array and *i, j ≥ 0*, returns a *(j - i)*-byte array with a copy of the *i*-th byte (inclusive) to the *j*-th byte (exclusive) of *x*.
 - The function *len(x)*, where *x* is a byte array, returns the length of *x* in bytes.
 - Every function operates under one [algorithm profile](#algorithm-profiles). *alg_id*, *n_key*, *n_tweak*, *len_sk* and *len_pk* denote the fields of that profile.
-- A hardened path step *j'* denotes *CKDprivHardened* with child index *i = j*, and an unhardened path step *j* denotes *CKDpriv* or *CKDpub* with *i = j*.
+- A hardened path step *j'* denotes *CKDsym* with child index *i = j*, and an unhardened path step *j* denotes *CKDpriv* or *CKDpub* with *i = j*.
 
 ### Overview
 
@@ -115,7 +115,7 @@ The algorithm *MasterKeyGen(S)* is defined as:
 
 // TODO: remind reader that sk_m is tagged with alg_id which is addded at xof
 
-#### CKDprivHardened: Hardened Child Key Derivation
+#### CKDsym: Symmetric Child Key Derivation
 
 This function derives a hardened child secret key from a parent secret key, for every profile.
 It does not use a chain code.[^no-hardened-chain-code]
@@ -126,9 +126,9 @@ Input:
 - The parent secret key *sk_par*: a *len_sk*-byte array
 - The child index *i*: a 64-bit integer
 
-The algorithm *CKDprivHardened(sk_par, i)* is defined as:
+The algorithm *CKDsym(sk_par, i)* is defined as:
 
-- Let *sk_i = ToKey(cXOF("ckdpriv-hardened", sk_par || ser64(i), n_key))*; fail if that fails.
+- Let *sk_i = ToKey(cXOF("ckd-sym", sk_par || ser64(i), n_key))*; fail if that fails.
 - Return *sk_i*.
 
 ### Unhardened Key Derivation
