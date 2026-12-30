@@ -309,7 +309,7 @@ An extended key serializes to the following bytes, in order.
 | 1 | depth | as in BIP32 |
 | 4 | parent fingerprint | as in [KeyIdentifier](#keyidentifier), *0x00000000* for an algorithm master |
 | 8 | child number | *ser64(i)* for child index *i*, *0x0000000000000000* for an algorithm master |
-| 32 | chain code | The chain code for an extended public key or an extended secret key derived by unhardened derivation, 32 zero bytes otherwise |
+| 32 | chain code | The chain code of the extended public key or extended secret key, 32 zero bytes for a symmetric secret key without a chain code |
 | *len_sk* or *len_pk* | key data | The key material, either public or secret |
 
 A chain code MUST only be ommited when a extended secret key was derived by symmetric key derivation. *CKDpriv* treats its chain code as absent.
@@ -339,7 +339,7 @@ A decoder MUST reject the key if any of the following holds.
 - The key data is not *len_sk* bytes for a secret HRP.
 - The key data is not *len_pk* bytes for a public HRP.
 - The HRP is public and the chain code is zero.
-- The HRP is secret, the chain code is nonzero, and the depth is 0 or the profile has no unhardened support.
+- The HRP is secret, the chain code is nonzero, and the profile has no unhardened support.
 - The profile reports the key data as invalid.
 
 ## Backwards Compatibility
