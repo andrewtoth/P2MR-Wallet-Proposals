@@ -206,7 +206,7 @@ A profile defines key derivation for one parameter set of one algorithm.
 Two parameter sets of the same algorithm that produce different public keys from the same secret MUST use different *alg_id* values.
 
 Every function of a profile MUST use the same secret key encoding and the same public key encoding.
-Every function of a profile MAY fail. We leave it to the profile to define what failure conditions are possible and how to handle them.
+Every function of a profile MUST NOT fail. We leave it to the profile to handle failure conditions internally.
 
 Each profile MUST specify the following.
 
