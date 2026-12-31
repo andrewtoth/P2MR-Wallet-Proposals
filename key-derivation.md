@@ -373,6 +373,12 @@ TODO
 
 TODO
 
+## Acknowledgments
+
+We thank Andrew Poelstra, Tim Ruffing, Pieter Wuille, Sjors Provoost, Mike Casey, Davidson Souza, Corey Fields, Ethan Heilman, jrakibi, and bc1cindy for their feedback and suggestions.
+Olaoluwa Osuntokun for their [secp521r1 key derivation proposal](https://delvingbitcoin.org/t/exploring-p-521-for-bitcoin-bip-32-schnorr-and-musig2/3723).
+Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallets](https://hackmd.io/@conduition/HkyM7uJtZg)
+
 ## Footnotes
 
 [^master-domain-separation]: **Why domain separate at the master node?**  
