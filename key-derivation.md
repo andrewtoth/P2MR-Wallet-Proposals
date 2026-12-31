@@ -13,9 +13,9 @@
 
 This document standardizes key derivation for multiple signature algorithms from a single seed. Each signature algorithm derives its own hierarchical deterministic tree, from the seed with a domain separated tag.
 
-Key derivation generalizes the parts specific to a signature algorithm, so each algorithm defines those parts in its own document.
+Key derivation is generic over the parts specific to a signature algorithm, so each algorithm defines the generic components in its own document.
 
-## Background
+## Background and Motivation
 
 [BIP32](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki) defines a hierarchy of keys belonging to the secp256k1 group derived from a seed. Its public key derivation derives child public keys from a parent extended public key alone, which lets watch-only wallets (as well as other use cases) generate addresses without the private key.
 
@@ -31,7 +31,7 @@ Additionally, BIP85 only derives hardened children, so algorithms that support u
 Applying BIP32 directly to other signing algorithms has similar limits.
 Signing algorithms require key material of variable length (e.g. 66 bytes for P-521), and some do not support public key derivation (e.g. hash-based digital signature algorithms).
 Group operations specific to secp256k1 may also impose security concerns if used in combination with other algorithms.
-These limits matter because users may need disjoint or hybrid spending paths that use different signing algorithms.
+These constraints matter because users may need disjoint or hybrid spending paths as Bitcoin adopts additional signature algorithms.
 
 This document generalizes BIP32 to address these concerns.
 
@@ -39,8 +39,8 @@ This document generalizes BIP32 to address these concerns.
 
 - Wallets derive keys for new algorithms from their existing seed.
 - Standardize how derived keys are to be expanded.
-- Some signing algorithms MAY support unhardened derivation, while others do not under the same wallet setup.
-- Keys derived for distinct cryptographic schemes MUST be domain separated such that a leaked key for one scheme does not impact another scheme.
+- Some signing algorithms may support unhardened derivation, while others do not under the same wallet setup.
+- Keys derived for distinct cryptographic schemes are domain separated such that a leaked key for one scheme does not impact another scheme.
 
 ## Specification
 
@@ -75,6 +75,7 @@ This construction diverges from BIP32 in the following ways:
 - Master keys use an algorithm specific domain separation tag.[^master-domain-separation]
 - Child indices are 64-bit integers.[^why-64-bit-index]
 - The domain separation tag seperates hardened from unhardened children.[^hardened-by-tag]
+- [Key identifiers](#key-identifiers) are computed with the cXOF instead of HASH160.[^why-20-byte-identifier]
 
 ### Customizable Extendable Output Function (cXOF)
 
@@ -102,7 +103,7 @@ The algorithm *cXOF(tag, data, n, salt)* is defined as:
 Symmetric key derivation computes a secret key deterministically from pseudo random bytes read from the cXOF.
 The secret key is the output of the cXOF parsed by *ToKey*.
 
-#### Master Key Generation
+#### Per Algorithm Master Key Generation
 
 Every algorithm derives its master key from the seed, with a tag that *cXOF* makes specific to the algorithm.[^master-domain-separation]
 
@@ -140,7 +141,6 @@ Unhardened derivation requires keys that can be rerandomized, meaning anyone hol
 Unhardened derivation starts from a parent secret key *sk* derived by [symmetric key derivation](#symmetric-key-derivation).
 The first unhardened step MUST derive the chain code *cc* from *sk*, not from *PublicKey(sk)*, as [CKDpriv](#ckdpriv-unhardened-private-child-key-derivation) specifies.[^chain-code-from-secret]
 The extended secret key of *sk* is *(sk, cc)* and its extended public key is *(PublicKey(sk), cc)*.
-// TODO: should we domain separate with the current depth? child index?
 
 *CKDpriv* and *CKDpub* then derive each child by applying a [tweak](#tweak) to the parent key that is computed from the parent public key, the child index and the parent chain code.
 
@@ -267,7 +267,7 @@ For every *sk_par* and *I*, *TweakPublic(PublicKey(sk_par), I)* MUST equal *Publ
 
 A key identifier lets software match an extended key to its parent without deriving it (e.g. the parent fingerprint in [Extended Key Serialization](#extended-key-serialization)).
 A matching identifier does not establish that one key is the parent of another, and software MUST NOT rely on it alone.
-The fingerprint of a key is the first 4 bytes of its identifier.
+The fingerprint of a key is the first 4 bytes of its identifier.[^why-20-byte-identifier]
 
 The derivation step determines which identifier of the parent key the parent fingerprint uses.[^fingerprint-by-derivation]
 
@@ -349,7 +349,7 @@ A decoder MUST reject the key if any of the following holds.
 
 ## Backwards Compatibility
 
-Seeds, BIP39 mnemonics, the BIP32 master key and the BIP32 master fingerprint are unchanged. Standardized purposes and paths are not affected. Older wallets SHOULD reject the new extended key types and cannot derive keys, by design.
+Seeds, BIP39 mnemonics, the BIP32 master key and the BIP32 master fingerprint are unchanged. Standardized purposes and paths are not affected. Older wallets will reject the new extended key types and cannot derive keys, by design.
 
 A secp256k1 public key or a derivation path does not reveal whether it was derived with BIP32 or with this document. Standards that build on this document MUST identify the derivation scheme and alg_id explicitly, either with the extended key encoding defined here or with a dedicated field or expression, and MUST NOT infer them from the key type or path. Path standards SHOULD use a new BIP44 purpose rather than reuse one defined for BIP32.
 
@@ -390,6 +390,12 @@ TODO
 [^xsha256-not-hkdf]: **Why is xSHA256 used instead of HKDF?**  
     HKDF ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) is a standard way to derive keys from secret inputs, but it is slower.
     It computes HMAC once to process the input (that is already uniformally random, so the extract step is redundant) and once more for every output block, and each HMAC takes at least two calls of the SHA-512 compression function.
+
+[^why-20-byte-identifier]: **Why a 20-byte identifier computed with the cXOF?**  
+    The identifier has the same length as in BIP32.
+    Finding a collision takes about 2<sup>80</sup> work, which is sufficient because identifiers serve no adversarial purpose.
+    The deviation from BIP32 is using the cXOF to compute the identifier instead of HASH160, which requires RIPEMD-160 in addition to SHA256.
+    The Bitcoin development community has largely moved past using RIPEMD-160, and the cXOF is already used for derivation, so using the cXOF for identifiers requires no additional primitive.
 
 [^fingerprint-by-derivation]: **Why does the derivation determine the parent fingerprint?**  
     Generating a public key may be computationally expensive for some signing algorithms (e.g. hash-based digital signatures), so *CKDsym* children use the parent secret key.
