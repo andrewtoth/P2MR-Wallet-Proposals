@@ -85,7 +85,7 @@ This construction diverges from BIP32 in the following ways:
 
 ### Customizable Extendable Output Function (cXOF)
 
-We utilize xSHA256 defined in BIP-??? as a customizable extendable-output function (cXOF).[^xsha256-not-hkdf]
+We utilize xSHA256 defined in [BIP Schnorr signatures for secp521r1](https://github.com/BitcoinWaystone/bips/pull/3) as a customizable extendable-output function (cXOF).[^xsha256-not-hkdf]
 Each derivation step passes *cXOF* a tag unique to the step and the number of bytes it needs, and splits the output itself.
 *cXOF* prefixes the tag with "BIP???/" and appends "/" and *hex(ser32(alg_id))*, where *alg_id* is the *alg_id* of the profile in use.
 
@@ -415,9 +415,9 @@ Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallet
     *CKDpub* only has the parent public key, so *CKDpriv* uses it as well and both compute the same fingerprint.
 
 [^no-hardened-chain-code]: **Why does hardened derivation not use a chain code?**  
-    The chain code removes the 1:1 correspondence between parent and child keys.
-    For example, if a parent public key is shared, its child public keys are not determined by the parent public key alone.
-    This matters for public keys, which are shared and revealed openly. Secret keys are only computed and used during signing and are not shared. Therefore a chain code adds no secrecy to hardened derivation.
+    For unhardened derivation, knowledge of an extended public key confers the ability to derive all of the child public keys, whereas knowledge of just the public key does not.
+    Hardened derivation takes the parent secret key as input, which is never revealed.
+    A chain code would only protect the children if the parent secret key leaked without it, which does not justify the added complexity.
 
 [^why-16-byte-chain-code]: **Why 16 bytes for the chain code instead of 32 bytes as in BIP32?**  
     The shorter chain code saves 16 bytes per extended key and is sufficient for the 128-bit security target.
