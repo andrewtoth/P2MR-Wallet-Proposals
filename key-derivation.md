@@ -9,6 +9,11 @@
   License: CC0-1.0 OR MIT
 ```
 
+> [!WARNING]
+> **This is a preliminary draft.**
+> The specification may still change in incompatible ways.
+> Use it at your own risk.
+
 ## Abstract
 
 This document standardizes key derivation for multiple signature algorithms from a single seed. Each signature algorithm derives its own hierarchical deterministic tree, from the seed with a domain separated tag.
