@@ -89,14 +89,14 @@ Input:
 
 - The tag string *tag*: a string
 - The input data *data*: a byte array, encoded differently depending on the derivation step
-- The output length *n*: an integer with *1 ≤ n ≤ 2<sup>37</sup>*
+- The output length *l*: an integer with *1 ≤ l ≤ 2<sup>37</sup>*
 - The optional salt *salt*: a 16-byte array
 
-The algorithm *cXOF(tag, data, n, salt)* is defined as:
+The algorithm *cXOF(tag, data, l, salt)* is defined as:
 
 - Let *name = "BIP???/" || tag || "/" || hex(ser32(alg_id))*.
 - If *salt* is given, let *data = salt || data*.
-- Return *xSHA256<sub>name</sub>(data, n)*.
+- Return *xSHA256<sub>name</sub>(data, l)*.
 
 ### Symmetric Key Derivation
 
