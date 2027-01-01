@@ -16,36 +16,36 @@
 
 ## Abstract
 
-This document standardizes key derivation for multiple signature algorithms from a single seed. Each signature algorithm derives its own hierarchical deterministic tree, from the seed with a domain separated tag.
+This document standardizes key derivation for multiple signature algorithms from a single seed. Each signature algorithm derives its own hierarchical deterministic tree from the seed with a domain-separated tag.
 
 Key derivation is generic over the parts specific to a signature algorithm, so each algorithm defines the generic components in its own document.
 
 ## Background and Motivation
 
-[BIP32](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki) defines a hierarchy of keys belonging to the secp256k1 group derived from a seed. Its public key derivation derives child public keys from a parent extended public key alone, which lets watch-only wallets (as well as other use cases) generate addresses without the private key.
+[BIP32](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki) defines a hierarchy of keys belonging to the secp256k1 group. Its public key derivation derives extended child public keys from just an extended parent public key, which lets e.g. watch-only wallets generate addresses without the private key. BIP32 arranges keys in a tree whose leaves serve as spending keys. Paths identify individual sub-trees or leaves in the tree.
 
-Path standards built on BIP32 recommend tree layouts for each output type and/or application specific use case. [BIP44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki) defines the purpose, coin type, account, change and index levels.
+Path standards built on BIP32 recommend tree layouts for each output type and/or application-specific use case. [BIP44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki) defines the purpose, coin type, account, change and index levels.
 [BIP49](https://github.com/bitcoin/bips/blob/master/bip-0049.mediawiki), [BIP84](https://github.com/bitcoin/bips/blob/master/bip-0084.mediawiki) and [BIP86](https://github.com/bitcoin/bips/blob/master/bip-0086.mediawiki) use that layout for nested SegWit, native SegWit and Taproot outputs.
 
-Other standards use BIP32 style derivation on other signing algorithms and cryptographic constructions. [SLIP-10](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) applies BIP32 to other elliptic curves (e.g. ed25519) and gives each curve its own master key by keying the master HMAC with a per-curve string. [SLIP-21](https://github.com/satoshilabs/slips/blob/master/slip-0021.md) derives uniform symmetric keys by label rather than by child key index.
+Other standards use BIP32-style derivation to derive key material for additional use cases. [BIP85](https://github.com/bitcoin/bips/blob/master/bip-0085.mediawiki) derives child secret keys from a parent secret key (hardened derivation only) for many different applications.
+[SLIP-10](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) applies BIP32 to other elliptic curves (e.g. ed25519) and gives each curve its own master key by keying the master HMAC with a per-curve domain separator. [SLIP-21](https://github.com/satoshilabs/slips/blob/master/slip-0021.md) derives symmetric keys by label rather than by child key index.
 
-Newer multi-scheme derivation constructions, such as [Project Eleven's](https://www.projecteleven.com/blog/generating-post-quantum-keypairs-from-a-single-24word-seed-phrase), use [BIP85](https://github.com/bitcoin/bips/blob/master/bip-0085.mediawiki) to derive keys for each signing algorithm from the BIP32 master key.
-Each key is limited to the output of one HMAC-SHA512.
-Additionally, BIP85 only derives hardened children, so algorithms that support unhardened derivation cannot use it to derive child public keys from a parent public key.
+Newer multi-scheme derivation constructions, such as [Project Eleven's](https://www.projecteleven.com/blog/generating-post-quantum-keypairs-from-a-single-24word-seed-phrase), use BIP85 to derive keys for each signing algorithm from the BIP32 master key.
+However, BIP85 derives only hardened children, so algorithms that support unhardened derivation cannot use it to derive child public keys from a parent public key.
 
-Applying BIP32 directly to other signing algorithms has similar limits.
-Signing algorithms require key material of variable length (e.g. 66 bytes for P-521), and some do not support public key derivation (e.g. hash-based digital signature algorithms).
-Group operations specific to secp256k1 may also impose security concerns if used in combination with other algorithms.
-These constraints matter because users may need disjoint or hybrid spending paths as Bitcoin adopts additional signature algorithms.
+Hybrid spending conditions with improved security assumptions require new signature algorithms. These will have different key derivation requirements than secp256k1. In particular, secp521r1 requires 66 bytes for a private key, but BIP32's HMAC-SHA512 outputs 64 bytes. Although BIP85 defines variable-length key derivation, it requires SHA3.
+New signature algorithms that support re-randomizable keys, which extended public keys require, do not share the group structure of secp256k1. Because each such signature algorithm has a distinct algebraic structure, extended public keys can only be defined per algorithm.
 
-This document generalizes BIP32 to address these concerns.
+This document generalizes BIP32 to address these limitations.
 
-## Design Rationale
+## Design Goals
 
-- Wallets derive keys for new algorithms from their existing seed.
-- Standardize how derived keys are to be expanded.
-- Some signing algorithms may support unhardened derivation, while others do not under the same wallet setup.
-- Keys derived for distinct cryptographic schemes are domain separated such that a leaked key for one scheme does not impact another scheme.
+- Wallets should be able to derive keys for new algorithms from their existing seed.
+- There should be a standard procedure for deriving keys longer than 64 bytes.
+- Some signing algorithms may support unhardened derivation, while others do not. One wallet setup should support both kinds.
+- Domain separation should isolate the keys of each cryptographic scheme, so that a leaked key for one does not impact another.
+- Apart from the signature algorithms themselves, this specification should use only primitives already used in BIP32.
+- This specification should not be specialized to any specific signing algorithm.
 
 ## Specification
 
@@ -56,7 +56,7 @@ The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" are to be in
 - *ser32(i)*: serialize a 32-bit unsigned integer *i* as a 4-byte sequence, most significant byte first.
 - *ser64(i)*: serialize a 64-bit unsigned integer *i* as an 8-byte sequence, most significant byte first.
 - *hex(x)*: the Base 16 encoding of the byte array *x* as defined in [RFC 4648, Section 8](https://www.rfc-editor.org/rfc/rfc4648#section-8), with lowercase letters.
-- Variables postfixed with *_par* are parent related key material.
+- The suffix *_par* denotes parent key material.
 - *||* denotes byte array concatenation.
 - A string in double quotes denotes its UTF-8 encoding as a byte array.
 - The function *x[i:j]*, where *x* is a byte array and *i, j ≥ 0*, returns a *(j - i)*-byte array with a copy of the *i*-th byte (inclusive) to the *j*-th byte (exclusive) of *x*.
@@ -66,35 +66,29 @@ The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" are to be in
 
 ### Overview
 
-Every signing algorithm derives its own master key from the same seed. Each master node is domain separated using a tag specific to the signing algorithm.
-
-This document does not assume specific cryptographic schemes. Instead, it generalizes parts of BIP32 that are specific to secp256k1.
+This specification derives an algorithm-specific root node from the seed, so that each algorithm has its own key hierarchy.
 
 This construction diverges from BIP32 in the following ways:
 
-- We remove the modular reduction step and any group arithmetic (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) and replace that with two generic tweak steps (functions [TweakSecret](#tweaksecret) and [TweakPublic](#tweakpublic)).
-- We use a [customizable extendable output function (cXOF)](#customizable-extendable-output-function-cxof) to extend the output to the required length.
-- We define a new extended key serialization and encoding.[^why-bech32m]
-- The chain code is no longer required for hardened derivation.[^no-hardened-chain-code]
+- We replace the secp256k1-specific modular addition and reduction steps and group operations (functions [CKDpriv](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#private-parent-key--private-child-key) and [CKDpub](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#public-parent-key--public-child-key) in BIP32) with generic counterparts (functions [TweakSecret](#tweaksecret) and [TweakPublic](#tweakpublic)).
+- This specification decouples unhardened and hardened derivation into separate, composable components.
+- Unhardened derivation is optional and varies with the signing algorithm.
+- Hardened derivation, now called symmetric derivation, uses only symmetric primitives, and does not use a chain code.[^no-hardened-chain-code]
+- Key derivation uses a [customizable extendable output function (cXOF)](#cxof) for arbitrary key lengths.
 - The chain code is 16 bytes instead of 32 bytes.[^why-16-byte-chain-code]
-- Unhardened derivation is optionally defined.
-- Master keys use an algorithm specific domain separation tag.[^master-domain-separation]
+- We define a new serialization and encoding for extended private and public keys.[^why-bech32m]
 - Child indices are 64-bit integers.[^why-64-bit-index]
-- The domain separation tag seperates hardened from unhardened children.[^hardened-by-tag]
-- [Key identifiers](#key-identifiers) are computed with the cXOF instead of HASH160.[^why-20-byte-identifier]
-
-### Customizable Extendable Output Function (cXOF)
-
-We utilize xSHA256 defined in [BIP Schnorr signatures for secp521r1](https://github.com/BitcoinWaystone/bips/pull/3) as a customizable extendable-output function (cXOF).[^xsha256-not-hkdf]
-Each derivation step passes *cXOF* a tag unique to the step and the number of bytes it needs, and splits the output itself.
-*cXOF* prefixes the tag with "BIP???/" and appends "/" and *hex(ser32(alg_id))*, where *alg_id* is the *alg_id* of the profile in use.
+- Distinct domain separation tags, rather than a bit in the index, distinguish hardened from unhardened children.[^hardened-by-tag]
+- [Key identifiers](#key-identifiers) use the cXOF instead of HASH160.[^why-20-byte-identifier]
 
 #### cXOF
+
+This document uses xSHA256, defined in [BIP Schnorr signatures for secp521r1](https://github.com/BitcoinWaystone/bips/pull/3), as a customizable extendable output function (cXOF).[^xsha256-not-hkdf]
 
 Input:
 
 - The tag string *tag*: a string
-- The input data *data*: a byte array, encoded differently depending on the derivation step (master, hardened, unhardened)
+- The input data *data*: a byte array, encoded differently depending on the derivation step
 - The output length *n*: an integer with *1 ≤ n ≤ 2<sup>37</sup>*
 - The optional salt *salt*: a 16-byte array
 
@@ -401,7 +395,7 @@ Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallet
 
 [^xsha256-not-hkdf]: **Why is xSHA256 used instead of HKDF?**  
     HKDF ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) is a standard way to derive keys from secret inputs, but it is slower.
-    It computes HMAC once to process the input (that is already uniformally random, so the extract step is redundant) and once more for every output block, and each HMAC takes at least two calls of the SHA-512 compression function.
+    It computes HMAC once to process the input (that is already uniformly random, so the extract step is redundant) and once more for every output block, and each HMAC takes at least two calls of the SHA-512 compression function.
 
 [^why-20-byte-identifier]: **Why a 20-byte identifier computed with the cXOF?**  
     The identifier has the same length as in BIP32.
