@@ -105,18 +105,18 @@ The secret key is the output of the cXOF parsed by *ToKey*.
 
 #### Per Algorithm Master Key Generation
 
-Every algorithm derives its master key from the seed, with a tag that *cXOF* makes specific to the algorithm.[^master-domain-separation]
+Every algorithm derives its master key from the seed. The algorithm identifier in the cXOF tag separates it from other master keys.[^master-domain-separation]
 
 Input:
 
-- The seed *S*: a byte array with *16 ≤ len(S) ≤ 64*, as in BIP32 sampled from a (P)RNG
+- The seed *S*: a byte array with *16 ≤ len(S) ≤ 64*, as in BIP32 sampled from a CSPRNG
 
 The algorithm *MasterKeyGen(S)* is defined as:
 
-- Let *sk_m = ToKey(cXOF("master-derivation", S, n_key))*; fail if that fails.
+- Let *sk_m = ToKey(cXOF("master-derivation", S, n_key))*.
 - Return *sk_m*.
 
-*sk_m* is the algorithm specific master secret key. It is domain separated from other master keys by having the algorithm identifier in the tag (which cXOF applies).
+*sk_m* is the algorithm-specific master secret key.
 
 #### CKDsym: Symmetric Child Key Derivation
 
@@ -131,24 +131,24 @@ Input:
 
 The algorithm *CKDsym(sk_par, i)* is defined as:
 
-- Let *sk_i = ToKey(cXOF("ckd-sym", sk_par || ser64(i), n_key))*; fail if that fails.
+- Let *sk_i = ToKey(cXOF("ckd-sym", sk_par || ser64(i), n_key))*.
 - Return *sk_i*.
 
 ### Unhardened Key Derivation
 
-Unhardened derivation requires keys that can be rerandomized, meaning anyone holding a public key and a tweak can compute the public key that matches the tweaked secret key.
+Unhardened derivation requires re-randomizable keys, meaning anyone holding a public key and a tweak can compute the public key that matches the tweaked secret key.
 
 Unhardened derivation starts from a parent secret key *sk* derived by [symmetric key derivation](#symmetric-key-derivation).
 The first unhardened step MUST derive the chain code *cc* from *sk*, not from *PublicKey(sk)*, as [CKDpriv](#ckdpriv-unhardened-private-child-key-derivation) specifies.[^chain-code-from-secret]
 The extended secret key of *sk* is *(sk, cc)* and its extended public key is *(PublicKey(sk), cc)*.
 
-*CKDpriv* and *CKDpub* then derive each child by applying a [tweak](#tweak) to the parent key that is computed from the parent public key, the child index and the parent chain code.
+*CKDpriv* and *CKDpub* derive each child key by applying a [tweak](#tweak) to the parent key. The tweak is computed from the parent public key, the child index and the parent chain code.
 
 All functions in this section MUST fail if the profile has no unhardened support.
 
 #### Tweak
 
-This function computes the tweak and the child chain code of an unhardened child from a parent public key and chain code.
+This function computes the tweak and the child chain code of an unhardened child from a parent public key, child index and chain code.
 
 Input:
 
@@ -177,12 +177,12 @@ The algorithm *CKDpriv((sk_par, cc_par), i)* is defined as:
 
 - If *cc_par* is absent (first unhardened step):
   - Let *cc_par = cXOF("chain-code", sk_par, 16)*.
-- Let *pk_par = PublicKey(sk_par)*; fail if that fails.
+- Let *pk_par = PublicKey(sk_par)*.
 - Let *(I, cc_i) = Tweak(pk_par, cc_par, i)*.
-- Let *sk_i = TweakSecret(sk_par, I)*; fail if that fails.
+- Let *sk_i = TweakSecret(sk_par, I)*.
 - Return *(sk_i, cc_i)*.
 
-The extended public key of *(sk_i, cc_i)* is *(PublicKey(sk_i), cc_i)*.
+The corresponding extended public key of *(sk_i, cc_i)* is *(PublicKey(sk_i), cc_i)*.
 
 #### CKDpub: Unhardened Public Child Key Derivation
 
@@ -197,7 +197,7 @@ Input:
 The algorithm *CKDpub((pk_par, cc_par), i)* is defined as:
 
 - Let *(I, cc_i) = Tweak(pk_par, cc_par, i)*.
-- Let *pk_i = TweakPublic(pk_par, I)*; fail if that fails.
+- Let *pk_i = TweakPublic(pk_par, I)*.
 - Return *(pk_i, cc_i)*.
 
 ### Algorithm Profiles
@@ -206,7 +206,7 @@ A profile defines key derivation for one parameter set of one algorithm.
 Two parameter sets of the same algorithm that produce different public keys from the same secret MUST use different *alg_id* values.
 
 Every function of a profile MUST use the same secret key encoding and the same public key encoding.
-Every function of a profile MUST NOT fail. We leave it to the profile to handle failure conditions internally.
+The functions of the profile MUST NOT fail. We leave it to the profile to handle failure conditions internally.
 
 Each profile MUST specify the following.
 
@@ -216,8 +216,8 @@ Each profile MUST specify the following.
 | *n_key* | Number of bytes read from the cXOF for each secret key derived by [symmetric key derivation](#symmetric-key-derivation), greater than 0 |
 | *len_sk* | Length of the secret key encoding in bytes |
 | *len_pk* | Length of the public key encoding in bytes |
-| *ToKey* | define how to compute a *len_sk*-byte secret key from *n_key* bytes read from the cXOF |
-| *PublicKey* | define how to convert secret key to public key |
+| *ToKey* | Define how to compute a *len_sk*-byte secret key from *n_key* bytes read from the cXOF |
+| *PublicKey* | Define how to convert secret key to public key |
 
 A profile has unhardened support if it specifies the following:
 
@@ -233,7 +233,7 @@ Input:
 
 - The pseudo random bytes *I*: an *n_key*-byte array
 
-The function *ToKey(I)* computes the secret key from the pseudo random bytes. It returns the secret key as a *len_sk*-byte array.
+The function *ToKey(I)* computes the secret key from the pseudo random bytes. It MUST return the serialized secret key as a *len_sk*-byte array.
 
 #### PublicKey
 
@@ -241,7 +241,7 @@ Input:
 
 - The secret key *sk*: a *len_sk*-byte array
 
-The function *PublicKey(sk)* computes the public key from the secret key. It returns the public key as a *len_pk*-byte array.
+The function *PublicKey(sk)* computes the public key from the secret key. It MUST return the serialized public key as a *len_pk*-byte array.
 
 #### TweakSecret
 
@@ -250,7 +250,7 @@ Input:
 - The parent secret key *sk_par*: a *len_sk*-byte array
 - The pseudo random bytes *I*: an *n_tweak*-byte array
 
-The function *TweakSecret(sk_par, I)* computes the child secret key from the parent secret key and the pseudo random bytes. It returns the child secret key as a *len_sk*-byte array.
+The function *TweakSecret(sk_par, I)* computes the child secret key from the parent secret key and the pseudo random bytes. It MUST return the serialized child secret key as a *len_sk*-byte array.
 
 #### TweakPublic
 
@@ -259,15 +259,15 @@ Input:
 - The parent public key *pk_par*: a *len_pk*-byte array
 - The pseudo random bytes *I*: an *n_tweak*-byte array
 
-The function *TweakPublic(pk_par, I)* computes the child public key from the parent public key and the pseudo random bytes. It returns the child public key as a *len_pk*-byte array.
+The function *TweakPublic(pk_par, I)* computes the child public key from the parent public key and the pseudo random bytes. It MUST return the serialized child public key as a *len_pk*-byte array.
 
 For every *sk_par* and *I*, *TweakPublic(PublicKey(sk_par), I)* MUST equal *PublicKey(TweakSecret(sk_par, I))*.
 
 ### Key Identifiers
 
-A key identifier lets software match an extended key to its parent without deriving it (e.g. the parent fingerprint in [Extended Key Serialization](#extended-key-serialization)).
-A matching identifier does not establish that one key is the parent of another, and software MUST NOT rely on it alone.
+A key identifier lets software match an extended key to its parent without re-deriving the child key.
 The fingerprint of a key is the first 4 bytes of its identifier.[^why-20-byte-identifier]
+A matching identifier does not establish that one key is the parent of another, and software MUST NOT rely on it alone.
 
 The derivation step determines which identifier of the parent key the parent fingerprint uses.[^fingerprint-by-derivation]
 
@@ -312,10 +312,10 @@ An extended key serializes to the following bytes, in order.
 | 1 | version | |
 | 4 | *alg_id* | Defined by the profile |
 | 1 | depth | as in BIP32 |
-| 4 | parent fingerprint | as in [Key Identifiers](#key-identifiers), *0x00000000* for an algorithm master |
-| 8 | child number | *ser64(i)* for child index *i*, *0x0000000000000000* for an algorithm master |
+| 4 | parent fingerprint | as in [Key Identifiers](#key-identifiers), *0x00000000* for an algorithm root node |
+| 8 | child number | *ser64(i)* for child index *i*, *0x0000000000000000* for an algorithm root node |
 | 16 | chain code | The chain code of the extended public key or extended secret key, 16 zero bytes for a symmetric secret key without a chain code |
-| *len_sk* or *len_pk* | key data | The key material, either public or secret |
+| *len_sk* or *len_pk* | key data | The key, either public or secret |
 
 A chain code MUST only be omitted when an extended secret key was derived by symmetric key derivation. If the next derivation step is *CKDpriv*, *CKDpriv* treats its chain code as absent and computes one.
 
@@ -339,7 +339,7 @@ We define the following human readable prefixes, which separate mainnet and test
 A decoder MUST reject the key if any of the following holds.
 
 - The version is not *0x00*.
-- The *alg_id* is unknown.
+- The decoder does not support the *alg_id*.
 - The HRP is public and the profile has no unhardened support. Hardened-only profiles have no extended public key.
 - The key data is not *len_sk* bytes for a secret HRP.
 - The key data is not *len_pk* bytes for a public HRP.
@@ -351,14 +351,14 @@ A decoder MUST reject the key if any of the following holds.
 
 Seeds, BIP39 mnemonics, the BIP32 master key and the BIP32 master fingerprint are unchanged. Standardized purposes and paths are not affected. Older wallets will reject the new extended key types and cannot derive keys, by design.
 
-A secp256k1 public key or a derivation path does not reveal whether it was derived with BIP32 or with this document. Standards that build on this document MUST identify the derivation scheme and alg_id explicitly, either with the extended key encoding defined here or with a dedicated field or expression, and MUST NOT infer them from the key type or path. Path standards SHOULD use a new BIP44 purpose rather than reuse one defined for BIP32.
+A secp256k1 public key or a derivation path does not reveal whether it was derived with BIP32 or with this document. Standards that build on this document SHOULD identify the derivation scheme and alg_id explicitly, either with the extended key encoding defined here or with a dedicated field or expression, and SHOULD NOT infer them from the key type or path. Path standards SHOULD use a new BIP44 purpose rather than reuse one defined for BIP32.
 
 ## Signing Profile Registry
 
 This document defines no specific signing profile.
-Additional BIPs MUST define the algorithm profiles for use with this key derivation.
-The table below may be updated as new algorithm profiles are defined.
-A implementation MUST fail key derivation if the *alg_id* is unknown to it and not listed in the table below.
+Additional BIPs MUST define the algorithm profiles for use with this specification.
+The authors of a BIP that defines an algorithm profile MUST add that profile to the table below.
+An implementation MUST fail key derivation if it does not support the *alg_id*.
 
 | *alg_id* | Signature Scheme | Profile |
 | --- | --- | --- |
@@ -376,7 +376,7 @@ TODO
 
 We thank Andrew Poelstra, Tim Ruffing, Pieter Wuille, Sjors Provoost, Mike Casey, Davidson Souza, Corey Fields, Ethan Heilman, jrakibi, and bc1cindy for their feedback and suggestions.
 Olaoluwa Osuntokun for their [secp521r1 key derivation proposal](https://delvingbitcoin.org/t/exploring-p-521-for-bitcoin-bip-32-schnorr-and-musig2/3723).
-Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallets](https://hackmd.io/@conduition/HkyM7uJtZg)
+Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallets](https://hackmd.io/@conduition/HkyM7uJtZg).
 
 ## Footnotes
 
@@ -394,7 +394,7 @@ Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallet
     The human readable prefix encodes the same information, so the version byte just identifies the serialization format.
 
 [^xsha256-not-hkdf]: **Why is xSHA256 used instead of HKDF?**  
-    HKDF ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) is a standard way to derive keys from secret inputs, but it is slower.
+    HKDF ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) with SHA-512, is a standard way to derive keys from secret inputs, but it is slower.
     It computes HMAC once to process the input (that is already uniformly random, so the extract step is redundant) and once more for every output block, and each HMAC takes at least two calls of the SHA-512 compression function.
 
 [^why-20-byte-identifier]: **Why a 20-byte identifier computed with the cXOF?**  
