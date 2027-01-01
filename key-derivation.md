@@ -101,7 +101,7 @@ The algorithm *cXOF(tag, data, l, salt)* is defined as:
 ### Symmetric Key Derivation
 
 Symmetric key derivation computes a secret key deterministically from pseudo random bytes read from the cXOF.
-The secret key is the output of the cXOF parsed by *ToKey*.
+The secret key is the output of the cXOF parsed by a per-signing algorithm function *ToKey*.
 
 #### Per Algorithm Master Key Generation
 
@@ -353,16 +353,7 @@ Seeds, BIP39 mnemonics, the BIP32 master key and the BIP32 master fingerprint ar
 
 A secp256k1 public key or a derivation path does not reveal whether it was derived with BIP32 or with this document. Standards that build on this document SHOULD identify the derivation scheme and alg_id explicitly, either with the extended key encoding defined here or with a dedicated field or expression, and SHOULD NOT infer them from the key type or path. Path standards SHOULD use a new BIP44 purpose rather than reuse one defined for BIP32.
 
-## Signing Profile Registry
-
-This document defines no specific signing profile.
-Additional BIPs MUST define the algorithm profiles for use with this specification.
-The authors of a BIP that defines an algorithm profile MUST add that profile to the table below.
-An implementation MUST fail key derivation if it does not support the *alg_id*.
-
-| *alg_id* | Signature Scheme | Profile |
-| --- | --- | --- |
-| TBD | TBD | BIP-??? |
+// TODO: how should the bitcoin dev community maintain a registry of algorithm ids such that we stay compatible.
 
 ## Reference Implementation
 
@@ -374,18 +365,18 @@ TODO
 
 ## Acknowledgments
 
-We thank Andrew Poelstra, Tim Ruffing, Pieter Wuille, Sjors Provoost, Mike Casey, Davidson Souza, Corey Fields, Ethan Heilman, jrakibi, and bc1cindy for their feedback and suggestions.
+We thank Andrew Poelstra, Tim Ruffing, Pieter Wuille, Sjors Provoost, Mike Casey, Davidson Souza, Corey Fields, Ethan Heilman, jrakibi, bc1cindy, Lloyd Fournier and Andrew Toth for their feedback and suggestions.
 Olaoluwa Osuntokun for their [secp521r1 key derivation proposal](https://delvingbitcoin.org/t/exploring-p-521-for-bitcoin-bip-32-schnorr-and-musig2/3723).
 Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallets](https://hackmd.io/@conduition/HkyM7uJtZg).
 
 ## Footnotes
 
-[^master-domain-separation]: **Why domain separate at the master node?**  
-    Domain separating each algorithm at the master node keeps every algorithm's tree independent of every other algorithm's keys, including the BIP32 secp256k1 tree. A break of secp256k1 together with an exported BIP32 xpub reveals nothing about any profile specific tree, because no algorithm tree derives from a secp256k1 key.
-    There is also no assurance that wallets currently have not exported a master level xpub -- although most hardware wallets blacklist specific paths. And a weakness in secp256k1 would potentially compromise future signature algorithms derived from the same seed.
+[^master-domain-separation]: **Why domain separate at the root node?**  
+    Domain separation at the root node keeps each algorithm's key hierarchy independent of every other hierarchy, including existing BIP32 secp256k1 hierarchies.
+    Without domain separation, a weakness in one algorithm's security assumption, an implementation flaw or a leaked root node with a chain code would compromise the keys of every algorithm.
 
 [^why-bech32m]:
-    Bech32m gives every extended key a human readable prefix that names its type and network, and a BCH checksum that detects common transcription errors.
+    Bech32m gives every extended key a human readable prefix that names its type and network, and a BCH checksum that detects errors.
     BIP32 gets prefixes such as `xpub` by choosing version bytes for a fixed 78-byte payload, but with variable length key data the leading Base58 characters change with the length.
     Base58 conversion also takes quadratic time in the input length, and its 4-byte checksum lacks the error detection guarantees of a BCH code.
 
@@ -394,24 +385,29 @@ Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallet
     The human readable prefix encodes the same information, so the version byte just identifies the serialization format.
 
 [^xsha256-not-hkdf]: **Why is xSHA256 used instead of HKDF?**  
-    HKDF ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) with SHA-512, is a standard way to derive keys from secret inputs, but it is slower.
-    It computes HMAC once to process the input (that is already uniformly random, so the extract step is redundant) and once more for every output block, and each HMAC takes at least two calls of the SHA-512 compression function.
+    HKDF ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) with SHA-512 is a standard way to derive keys from secret inputs, but it is less efficient.
+    It first calls HMAC to extract uniform randomness from a potentially biased input, then calls HMAC once per output block to expand the result to the desired length.
+    Key derivation already starts from pseudo random input, so the extract step is redundant.
+    HMAC also protects against length extension attacks, which is not necessary for key derivation.
+    Each HMAC takes at least two calls of the SHA-512 compression function, whereas *xSHA256* computes one SHA256 tagged hash per output block.
 
-[^why-20-byte-identifier]: **Why a 20-byte identifier computed with the cXOF?**  
-    The identifier has the same length as in BIP32.
-    Finding a collision takes about 2<sup>80</sup> work, which is sufficient because identifiers serve no adversarial purpose.
-    The deviation from BIP32 is using the cXOF to compute the identifier instead of HASH160, which requires RIPEMD-160 in addition to SHA256.
+[^why-20-byte-identifier]: **Why use cXOF for key identifiers?**  
+    For compatibility with BIP32 software, the key identifier has the same 20-byte length.
+    BIP32 uses HASH160, which requires RIPEMD-160 in addition to SHA256.
+    Because the inputs of the key identifier hash will always be different, there is no reason to stay consistent with BIP32.
     The Bitcoin development community has largely moved past using RIPEMD-160, and the cXOF is already used for derivation, so using the cXOF for identifiers requires no additional primitive.
 
-[^fingerprint-by-derivation]: **Why does the derivation determine the parent fingerprint?**  
+[^fingerprint-by-derivation]: **Why does the derivation type determine the parent fingerprint?**  
     Generating a public key may be computationally expensive for some signing algorithms (e.g. hash-based digital signatures), so *CKDsym* children use the parent secret key.
-    Additionally, keys derived by *CKDsym* may be used for symmetric algorithms, which have no public key.
-    *CKDpub* only has the parent public key, so *CKDpriv* uses it as well and both compute the same fingerprint.
+    Additionally, keys derived by *CKDsym* may be used for entirely different use cases, such as symmetric cryptography.
+    *CKDpub* takes the parent public key as input, so *CKDpriv* also uses the parent public key to compute the same fingerprint.
 
 [^no-hardened-chain-code]: **Why does hardened derivation not use a chain code?**  
     For unhardened derivation, knowledge of an extended public key confers the ability to derive all of the child public keys, whereas knowledge of just the public key does not.
-    Hardened derivation takes the parent secret key as input, which is never revealed.
-    A chain code would only protect the children if the parent secret key leaked without it, which does not justify the added complexity.
+    The chain code adds another layer of protection for the parent secret key by making the tweak unguessable without it.
+    Anyone who knows the child secret key and the tweak can compute the parent secret key.
+    Hardened derivation takes the parent secret key as input and derives the child secret key directly, instead of deriving a tweak and applying it to the parent secret key.
+    A chain code therefore does not add any protection to symmetric key derivation.
 
 [^why-16-byte-chain-code]: **Why 16 bytes for the chain code instead of 32 bytes as in BIP32?**  
     The shorter chain code saves 16 bytes per extended key and is sufficient for the 128-bit security target.
