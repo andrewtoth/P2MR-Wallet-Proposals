@@ -75,7 +75,6 @@ This construction diverges from BIP32 in the following ways:
 - Unhardened derivation is optional and varies with the signing algorithm.
 - Hardened derivation, now called symmetric derivation, uses only symmetric primitives, and does not use a chain code.[^no-hardened-chain-code]
 - Key derivation uses a [customizable extendable output function (cXOF)](#cxof) for arbitrary key lengths.
-- The chain code is 16 bytes instead of 32 bytes.[^why-16-byte-chain-code]
 - We define a new serialization and encoding for extended private and public keys.[^why-bech32m]
 - Child indices are 64-bit integers.[^why-64-bit-index]
 - Distinct domain separation tags, rather than a bit in the index, distinguish hardened from unhardened children.[^hardened-by-tag]
@@ -90,7 +89,7 @@ Input:
 - The tag string *tag*: a string
 - The input data *data*: a byte array, encoded differently depending on the derivation step
 - The output length *l*: an integer with *1 ≤ l ≤ 2<sup>37</sup>*
-- The optional salt *salt*: a 16-byte array
+- The optional salt *salt*: a 32-byte array
 
 The algorithm *cXOF(tag, data, l, salt)* is defined as:
 
@@ -153,14 +152,14 @@ This function computes the tweak and the child chain code of an unhardened child
 Input:
 
 - The parent public key *pk_par*: a *len_pk*-byte array
-- The parent chain code *cc_par*: a 16-byte array
+- The parent chain code *cc_par*: a 32-byte array
 - The child index *i*: a 64-bit integer
 
 The algorithm *Tweak(pk_par, cc_par, i)* is defined as:
 
-- Let *out = cXOF("tweak", pk_par || ser64(i), n_tweak + 16, cc_par)*.
+- Let *out = cXOF("tweak", pk_par || ser64(i), n_tweak + 32, cc_par)*.
 - Let *I = out[0:n_tweak]*.
-- Let *cc = out[n_tweak:n_tweak + 16]*.
+- Let *cc = out[n_tweak:n_tweak + 32]*.
 - Return *(I, cc)*.
 
 #### CKDpriv: Unhardened Private Child Key Derivation
@@ -170,13 +169,13 @@ This function derives an unhardened child extended secret key from a parent exte
 Input:
 
 - The parent secret key *sk_par*: a *len_sk*-byte array
-- The parent chain code *cc_par*: a 16-byte array, MAY be absent only if *sk_par* was derived by [symmetric key derivation](#symmetric-key-derivation)
+- The parent chain code *cc_par*: a 32-byte array, MAY be absent only if *sk_par* was derived by [symmetric key derivation](#symmetric-key-derivation)
 - The child index *i*: a 64-bit integer
 
 The algorithm *CKDpriv((sk_par, cc_par), i)* is defined as:
 
 - If *cc_par* is absent (first unhardened step):
-  - Let *cc_par = cXOF("chain-code", sk_par, 16)*.
+  - Let *cc_par = cXOF("chain-code", sk_par, 32)*.
 - Let *pk_par = PublicKey(sk_par)*.
 - Let *(I, cc_i) = Tweak(pk_par, cc_par, i)*.
 - Let *sk_i = TweakSecret(sk_par, I)*.
@@ -191,7 +190,7 @@ This function derives an unhardened child extended public key from a parent exte
 Input:
 
 - The parent public key *pk_par*: a *len_pk*-byte array
-- The parent chain code *cc_par*: a 16-byte array
+- The parent chain code *cc_par*: a 32-byte array
 - The child index *i*: a 64-bit integer
 
 The algorithm *CKDpub((pk_par, cc_par), i)* is defined as:
@@ -314,7 +313,7 @@ An extended key serializes to the following bytes, in order.
 | 1 | depth | as in BIP32 |
 | 4 | parent fingerprint | as in [Key Identifiers](#key-identifiers), *0x00000000* for an algorithm root node |
 | 8 | child number | *ser64(i)* for child index *i*, *0x0000000000000000* for an algorithm root node |
-| 16 | chain code | The chain code of the extended public key or extended secret key, 16 zero bytes for a symmetric secret key without a chain code |
+| 32 | chain code | The chain code of the extended public key or extended secret key, 32 zero bytes for a symmetric secret key without a chain code |
 | *len_sk* or *len_pk* | key data | The key, either public or secret |
 
 A chain code MUST only be omitted when an extended secret key was derived by symmetric key derivation. If the next derivation step is *CKDpriv*, *CKDpriv* treats its chain code as absent and computes one.
@@ -408,9 +407,6 @@ Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallet
     Anyone who knows the child secret key and the tweak can compute the parent secret key.
     Hardened derivation takes the parent secret key as input and derives the child secret key directly, instead of deriving a tweak and applying it to the parent secret key.
     A chain code therefore does not add any protection to symmetric key derivation.
-
-[^why-16-byte-chain-code]: **Why 16 bytes for the chain code instead of 32 bytes as in BIP32?**  
-    The shorter chain code saves 16 bytes per extended key and is sufficient for the 128-bit security target.
 
 [^chain-code-from-secret]: **Why is the chain code derived from the secret key?**  
     A public key is revealed when its output is spent.
