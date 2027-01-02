@@ -138,7 +138,7 @@ The algorithm *CKDsym(sk_par, i)* is defined as:
 Unhardened derivation requires re-randomizable keys, meaning anyone holding a public key and a tweak can compute the public key that matches the tweaked secret key.
 
 Unhardened derivation starts from a parent secret key *sk* derived by [symmetric key derivation](#symmetric-key-derivation).
-The first unhardened step MUST derive the chain code *cc* from *sk*, not from *PublicKey(sk)*, as [CKDpriv](#ckdpriv-unhardened-private-child-key-derivation) specifies.[^chain-code-from-secret]
+The first unhardened step MUST derive the chain code *cc* from *sk*, not from *PublicKey(sk)*, as [CKDpriv](#ckdpriv-unhardened-private-child-key-derivation) specifies.
 The extended secret key of *sk* is *(sk, cc)* and its extended public key is *(PublicKey(sk), cc)*.
 
 *CKDpriv* and *CKDpub* derive each child key by applying a [tweak](#tweak) to the parent key. The tweak is computed from the parent public key, the child index and the parent chain code.
@@ -318,6 +318,8 @@ An extended key serializes to the following bytes, in order.
 
 A chain code MUST only be omitted when an extended secret key was derived by symmetric key derivation. If the next derivation step is *CKDpriv*, *CKDpriv* treats its chain code as absent and computes one.
 
+Constrained devices without 64 bit support MAY support derivation only up to the 32 bit limit, hashing `ser32(0)` concatenated with `ser32(i)` instead of `ser64(i)`.
+
 The extended key is encoded with Bech32m ([BIP350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) under the 1023-character limit that [BIP352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki) defines.[^why-bech32m]
 
 This document defines version 0. Future upgrades will require a new version.[^why-1-byte-version]
@@ -348,7 +350,11 @@ A decoder MUST reject the key if any of the following holds.
 
 ## Backwards Compatibility
 
-Seeds, BIP39 mnemonics, the BIP32 master key and the BIP32 master fingerprint are unchanged. Standardized purposes and paths are not affected. Older wallets will reject the new extended key types and cannot derive keys, by design.
+This document takes the same seed as BIP32 and does not change how that seed is generated (e.g. from a [BIP39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) mnemonic).
+The same seed can safely be used with both BIP32 and this document.
+
+Existing BIP32 keys and derivation paths are unchanged.
+Software that supports only BIP32 rejects the extended keys defined in this document, by design.
 
 A secp256k1 public key or a derivation path does not reveal whether it was derived with BIP32 or with this document. Standards that build on this document SHOULD identify the derivation scheme and alg_id explicitly, either with the extended key encoding defined here or with a dedicated field or expression, and SHOULD NOT infer them from the key type or path. Path standards SHOULD use a new BIP44 purpose rather than reuse one defined for BIP32.
 
@@ -408,15 +414,10 @@ Conduition for kicking the tires on adding [SLH-DSA fallback option to HD wallet
     Hardened derivation takes the parent secret key as input and derives the child secret key directly, instead of deriving a tweak and applying it to the parent secret key.
     A chain code therefore does not add any protection to symmetric key derivation.
 
-[^chain-code-from-secret]: **Why is the chain code derived from the secret key?**  
-    A public key is revealed when its output is spent.
-    A chain code computed from the public key would let anyone who sees it derive every unhardened child.
-
 [^why-64-bit-index]: **Why a 64-bit child index instead of a 32-bit one?**  
     Off-chain protocols that update keys frequently may exceed *2<sup>31</sup>* children.
-    With a 32-bit index such a protocol needs a second derivation level, which emulates one large index with two 31-bit indices.
-    The 4 extra bytes per derivation step add negligible hashing cost.
-    A constrained device can store 32-bit indices and set the other 32 bits to 0.
+    With 31-bit indices it's possible to emulate a 62-bit index using two levels, but this necessitates establishing conventions, dealing with overflows/carries, and increases the risk of intermediate keys being revealed.
+    The 4 extra bytes per derivation step add no hashing cost, since the hash inputs fit in the same number of blocks.
 
 [^hardened-by-tag]:  
     Hardened and unhardened derivation are domain separated by different cXOF tags instead of the most significant bit of the child index. Both derivations use the full 64-bit index range.
